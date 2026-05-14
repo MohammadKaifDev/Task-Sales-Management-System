@@ -1,0 +1,25 @@
+﻿@* Components/Shared/RedirectToLogin.razor
+   Used in App.razor <NotAuthorized> section.
+   Redirects unauthenticated users to the login page.
+   Preserves the original URL so user is sent back after login. *@
+
+@inject NavigationManager NavigationManager
+
+@code {
+    protected override void OnInitialized()
+    {
+        // Build the return URL so we redirect back after login
+        var currentUri = NavigationManager.Uri;
+        var baseUri = NavigationManager.BaseUri;
+
+        // Extract relative path
+        var returnUrl = Uri.EscapeDataString(
+            currentUri.StartsWith(baseUri)
+                ? currentUri[baseUri.Length..]
+                : currentUri);
+
+        // Redirect to login with return URL
+        NavigationManager.NavigateTo(
+            $"/auth/login?returnUrl={returnUrl}", forceLoad: true);
+    }
+}

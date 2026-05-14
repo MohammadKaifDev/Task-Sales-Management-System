@@ -1,0 +1,101 @@
+﻿@* Components/Charts/TaskStatusChart.razor
+   Fix: Removed AccumulationChartLegendTextStyle (invalid component)
+   Fix: Moved ConnectorStyle to code block (fixes BL0005)
+   Fix: Simplified AccumulationChartLegendSettings *@
+
+@if (_chartData.Any())
+{
+    <SfAccumulationChart Title=""
+                         Background="transparent"
+                         Height="280px"
+                         EnableAnimation="true">
+
+        <AccumulationChartTooltipSettings Enable="true"
+                                          Format="&lt;b&gt;${point.x}&lt;/b&gt;&lt;br/&gt;Count: ${point.y}" />
+
+        <AccumulationChartLegendSettings Visible="true"
+                                         Position="LegendPosition.Bottom"
+                                         ToggleVisibility="true" />
+
+        <AccumulationChartSeriesCollection>
+            <AccumulationChartSeries DataSource="@_chartData"
+                                     XName="Status"
+                                     YName="Count"
+                                     Name="Tasks"
+                                     InnerRadius="50%"
+                                     Radius="80%"
+                                     Explode="true"
+                                     ExplodeOffset="5%"
+                                     ExplodeIndex="0">
+
+                <AccumulationDataLabelSettings Visible="true"
+                                               Name="Status"
+                                               Position="AccumulationLabelPosition.Outside">
+                </AccumulationDataLabelSettings>
+
+            </AccumulationChartSeries>
+        </AccumulationChartSeriesCollection>
+
+    </SfAccumulationChart>
+
+    @* Custom status legend with counts *@
+    @* Custom status legend with counts *@
+    <div class="d-flex justify-content-center flex-wrap gap-3 mt-2">
+        @foreach (var item in _chartData)
+        {
+            <div class="d-flex align-items-center gap-2">
+                <div style="width:10px;
+                                height:10px;
+                                border-radius:3px;
+                                background:@GetStatusColor(item.Status);">
+                </div>
+                <span class="text-muted" style="font-size:12px;">
+                    @item.Status
+                    <strong class="text-dark ms-1">(@item.Count)</strong>
+                </span>
+            </div>
+        }
+    </div>
+}
+else
+{
+    <EmptyState Icon="bi-pie-chart"
+                Title="No Task Data"
+                Message="No tasks available to display." />
+}
+
+@code {
+    [Parameter]
+    public List<TaskResponse> Tasks { get; set; } = new();
+
+    private List<TaskStatusData> _chartData = new();
+
+    protected override void OnParametersSet()
+    {
+        if (!Tasks.Any())
+        {
+            _chartData = new();
+            return;
+        }
+
+        _chartData = Tasks
+            .GroupBy(t => t.Status)
+            .Select(g => new TaskStatusData
+            {
+                Status = g.Key,
+                Count = g.Count()
+            })
+            .OrderByDescending(x => x.Count)
+            .ToList();
+    }
+
+    private static string GetStatusColor(string status) =>
+        status.ToLower() switch
+        {
+            "pending" => "#f59e0b",
+            "inprogress" => "#3b82f6",
+            "completed" => "#10b981",
+            "cancelled" => "#ef4444",
+            _ => "#94a3b8"
+        };
+}

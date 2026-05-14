@@ -1,0 +1,342 @@
+﻿@* Layout/Sidebar.razor
+   Left sidebar navigation.
+   - Shows different nav items based on user role (Admin vs User)
+   - Highlights the active page using NavLink's activeClass
+   - Supports collapse/expand via AppState.SidebarCollapsed
+   - Shows user profile at the bottom *@
+
+@inject AppState AppState
+@inject NavigationManager NavManager
+@implements IDisposable
+
+<nav class="sidebar @(AppState.SidebarCollapsed ? "collapsed" : "")"
+     id="sidebar">
+
+    @* ── BRAND / LOGO ── *@
+    <div class="sidebar-brand">
+        <div class="brand-icon">
+            <i class="bi bi-layers-fill"></i>
+        </div>
+        @if (!AppState.SidebarCollapsed)
+        {
+            <div class="brand-text">
+                <span>Task & Sales</span><br />
+                <small style="font-size:10px; opacity:0.7;">
+                    Management System
+                </small>
+            </div>
+        }
+    </div>
+
+    @* ── NAVIGATION LINKS ── *@
+    <div class="sidebar-nav">
+        <ul class="list-unstyled mb-0">
+
+            @* ── MAIN SECTION ── *@
+            @if (!AppState.SidebarCollapsed)
+            {
+                <li class="nav-section-title">Main</li>
+            }
+
+            @* Dashboard - Admin *@
+            @if (AppState.IsAdmin)
+            {
+                <li class="nav-item">
+                    <NavLink class="nav-link"
+                             href="/dashboard/admin"
+                             ActiveClass="active"
+                             Match="NavLinkMatch.All">
+                        <span class="nav-icon">
+                            <i class="bi bi-speedometer2"></i>
+                        </span>
+                        @if (!AppState.SidebarCollapsed)
+                        {
+                            <span class="nav-label">Dashboard</span>
+                        }
+                    </NavLink>
+                </li>
+            }
+
+            @* Dashboard - User *@
+            @if (AppState.IsUser)
+            {
+                <li class="nav-item">
+                    <NavLink class="nav-link"
+                             href="/dashboard/user"
+                             ActiveClass="active"
+                             Match="NavLinkMatch.All">
+                        <span class="nav-icon">
+                            <i class="bi bi-house"></i>
+                        </span>
+                        @if (!AppState.SidebarCollapsed)
+                        {
+                            <span class="nav-label">My Dashboard</span>
+                        }
+                    </NavLink>
+                </li>
+            }
+
+            @* ── MANAGEMENT SECTION ── *@
+            @if (!AppState.SidebarCollapsed)
+            {
+                <li class="nav-section-title mt-2">Management</li>
+            }
+
+            @* Tasks *@
+            <li class="nav-item">
+                <NavLink class="nav-link"
+                         href="/tasks"
+                         ActiveClass="active">
+                    <span class="nav-icon">
+                        <i class="bi bi-check2-square"></i>
+                    </span>
+                    @if (!AppState.SidebarCollapsed)
+                    {
+                        <span class="nav-label">Tasks</span>
+                    }
+                </NavLink>
+            </li>
+
+            @* Employees - Admin only *@
+            @if (AppState.IsAdmin)
+            {
+                <li class="nav-item">
+                    <NavLink class="nav-link"
+                             href="/employees"
+                             ActiveClass="active">
+                        <span class="nav-icon">
+                            <i class="bi bi-people"></i>
+                        </span>
+                        @if (!AppState.SidebarCollapsed)
+                        {
+                            <span class="nav-label">Employees</span>
+                        }
+                    </NavLink>
+                </li>
+            }
+
+            @* Sales *@
+            <li class="nav-item">
+                <NavLink class="nav-link"
+                         href="/sales"
+                         ActiveClass="active">
+                    <span class="nav-icon">
+                        <i class="bi bi-graph-up-arrow"></i>
+                    </span>
+                    @if (!AppState.SidebarCollapsed)
+                    {
+                        <span class="nav-label">Sales</span>
+                    }
+                </NavLink>
+            </li>
+
+            @* ── TOOLS SECTION ── *@
+            @if (!AppState.SidebarCollapsed)
+            {
+                <li class="nav-section-title mt-2">Tools</li>
+            }
+
+            @* Scheduler *@
+            <li class="nav-item">
+                <NavLink class="nav-link"
+                         href="/scheduler"
+                         ActiveClass="active">
+                    <span class="nav-icon">
+                        <i class="bi bi-calendar3"></i>
+                    </span>
+                    @if (!AppState.SidebarCollapsed)
+                    {
+                        <span class="nav-label">Scheduler</span>
+                    }
+                </NavLink>
+            </li>
+
+            @* ── SYSTEM SECTION ── *@
+            @if (!AppState.SidebarCollapsed)
+            {
+                <li class="nav-section-title mt-2">System</li>
+            }
+
+            @* Feedback *@
+            <li class="nav-item">
+                <NavLink class="nav-link"
+                         href="/feedback"
+                         ActiveClass="active">
+                    <span class="nav-icon">
+                        <i class="bi bi-chat-dots"></i>
+                    </span>
+                    @if (!AppState.SidebarCollapsed)
+                    {
+                        <span class="nav-label">Feedback</span>
+                    }
+                </NavLink>
+            </li>
+
+            @* Logs - Admin only *@
+            @if (AppState.IsAdmin)
+            {
+                <li class="nav-item">
+                    <NavLink class="nav-link"
+                             href="/logs"
+                             ActiveClass="active">
+                        <span class="nav-icon">
+                            <i class="bi bi-journal-text"></i>
+                        </span>
+                        @if (!AppState.SidebarCollapsed)
+                        {
+                            <span class="nav-label">Activity Logs</span>
+                        }
+                    </NavLink>
+                </li>
+            }
+
+        </ul>
+        @* Correct Structure *@
+        <ul class="nav-list" style="list-style: none; padding: 0;">
+
+            @* Workflow - Admin Only *@
+            @if (AppState.IsAdmin)
+            {
+                <li class="nav-item">
+                    <NavLink class="nav-link"
+                             href="/task-workflow"
+                             ActiveClass="active">
+                        <span class="nav-icon">
+                            <i class="bi bi-diagram-3"></i>
+                        </span>
+                        @if (!AppState.SidebarCollapsed)
+                        {
+                            <span class="nav-label">Workflow</span>
+                        }
+                    </NavLink>
+                </li>
+            }
+
+        </ul>
+    </div>
+
+    @* ── USER PROFILE BOTTOM ── *@
+    <div class="sidebar-footer">
+        @if (!AppState.SidebarCollapsed && AppState.CurrentUser != null)
+        {
+            <div class="user-profile">
+                <div class="user-avatar">
+                    @GetInitials(AppState.CurrentUser.FullName)
+                </div>
+                <div class="user-info">
+                    <div class="user-name">
+                        @AppState.CurrentUser.FullName
+                    </div>
+                    <div class="user-role">
+                        <span class="badge-status
+                                      @(AppState.IsAdmin
+                                                                  ? "badge-admin"
+                                                                  : "badge-user")">
+                        @AppState.CurrentUser.Role
+                    </span>
+                </div>
+            </div>
+        </div>
+        <a href="/auth/logout"
+           class="logout-btn"
+           title="Logout">
+            <i class="bi bi-box-arrow-right"></i>
+        </a>
+                }
+        else if (AppState.SidebarCollapsed)
+        {
+            <a href="/auth/logout"
+               class="nav-link justify-content-center"
+               title="Logout">
+                <i class="bi bi-box-arrow-right"></i>
+            </a>
+        }
+    </div>
+
+</nav>
+
+@* ── SIDEBAR STYLES ── *@
+<style>
+    .sidebar-footer {
+        border-top: 1px solid #334155;
+        padding: 12px 8px;
+        flex-shrink: 0;
+    }
+
+    .user-profile {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 4px;
+    }
+
+    .user-avatar {
+        width: 36px;
+        height: 36px;
+        min-width: 36px;
+        border-radius: 10px;
+        background: var(--primary);
+        color: white;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 13px;
+        font-weight: 700;
+    }
+
+    .user-info {
+        flex: 1;
+        overflow: hidden;
+    }
+
+    .user-name {
+        color: white;
+        font-size: 13px;
+        font-weight: 600;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    .user-role {
+        margin-top: 2px;
+    }
+
+    .logout-btn {
+        color: #64748b;
+        font-size: 16px;
+        padding: 4px;
+        border-radius: 6px;
+        transition: all 0.2s;
+        text-decoration: none;
+    }
+
+        .logout-btn:hover {
+            color: #ef4444;
+            background: rgba(239,68,68,0.1);
+        }
+</style>
+
+@code {
+    protected override void OnInitialized()
+    {
+        AppState.OnChange += StateHasChanged;
+    }
+
+    public void Dispose()
+    {
+        AppState.OnChange -= StateHasChanged;
+    }
+
+    private static string GetInitials(string fullName)
+    {
+        if (string.IsNullOrWhiteSpace(fullName)) return "?";
+
+        var parts = fullName.Trim().Split(' ',
+            StringSplitOptions.RemoveEmptyEntries);
+
+        return parts.Length >= 2
+            ? $"{parts[0][0]}{parts[1][0]}".ToUpper()
+            : fullName[..Math.Min(2, fullName.Length)].ToUpper();
+    }
+}

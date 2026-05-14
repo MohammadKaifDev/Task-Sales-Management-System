@@ -1,0 +1,408 @@
+﻿@* Pages/Auth/Login.razor
+   Login page - the entry point of the application.
+   Uses the backend POST /api/auth/login endpoint.
+   After login redirects Admin → /dashboard/admin
+                         User  → /dashboard/user *@
+
+@page "/auth/login"
+@layout Pages.Auth.AuthLayout
+@inject IAuthService AuthService
+@inject NavigationManager NavManager
+@inject AppState AppState
+
+<PageTitle>Login – Task & Sales Management</PageTitle>
+
+<div class="login-wrapper">
+
+    @* ── LEFT PANEL (branding) ── *@
+    <div class="login-left d-none d-lg-flex">
+        <div class="login-brand">
+            <div class="brand-logo">
+                <i class="bi bi-layers-fill"></i>
+            </div>
+            <h1 class="brand-title">Task & Sales<br />Management System</h1>
+            <p class="brand-subtitle">
+                Manage your tasks, sales, and employees<br />
+                all in one powerful platform.
+            </p>
+
+            @* Feature highlights *@
+            <div class="feature-list mt-4">
+                <div class="feature-item">
+                    <i class="bi bi-check-circle-fill text-success"></i>
+                    <span>Complete Task Management</span>
+                </div>
+                <div class="feature-item">
+                    <i class="bi bi-check-circle-fill text-success"></i>
+                    <span>Sales Analytics Dashboard</span>
+                </div>
+                <div class="feature-item">
+                    <i class="bi bi-check-circle-fill text-success"></i>
+                    <span>Employee Performance Tracking</span>
+                </div>
+                <div class="feature-item">
+                    <i class="bi bi-check-circle-fill text-success"></i>
+                    <span>Role-Based Access Control</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    @* ── RIGHT PANEL (form) ── *@
+    <div class="login-right">
+        <div class="login-card">
+
+            @* Header *@
+            <div class="login-header">
+                <div class="login-icon">
+                    <i class="bi bi-layers-fill"></i>
+                </div>
+                <h2 class="login-title">Welcome Back</h2>
+                <p class="login-subtitle">Sign in to your account</p>
+            </div>
+
+            @* Error Alert *@
+            @if (!string.IsNullOrEmpty(_errorMessage))
+            {
+                <div class="alert alert-danger d-flex align-items-center mb-3"
+                     role="alert">
+                    <i class="bi bi-exclamation-circle-fill me-2"></i>
+                    <div>@_errorMessage</div>
+                </div>
+            }
+
+            @* Login Form *@
+            <EditForm Model="@_loginModel"
+                      OnValidSubmit="HandleLoginAsync">
+                <DataAnnotationsValidator />
+
+                @* Email *@
+                <div class="mb-3">
+                    <label class="form-label fw-semibold">Email Address</label>
+                    <div class="input-group">
+                        <span class="input-group-text">
+                            <i class="bi bi-envelope"></i>
+                        </span>
+                        <InputText @bind-Value="_loginModel.Email"
+                                   class="form-control"
+                                   placeholder="Enter your email"
+                                   type="email"
+                                   autocomplete="username" />
+                    </div>
+                    <ValidationMessage For="@(() => _loginModel.Email)"
+                                       class="text-danger small" />
+                </div>
+
+                @* Password *@
+                <div class="mb-3">
+                    <label class="form-label fw-semibold">Password</label>
+                    <div class="input-group">
+                        <span class="input-group-text">
+                            <i class="bi bi-lock"></i>
+                        </span>
+                        <InputText @bind-Value="_loginModel.Password"
+                                   class="form-control"
+                                   placeholder="Enter your password"
+                                   type="@(_showPassword ? "text" : "password")"
+                                   autocomplete="current-password" />
+                        <button class="btn btn-outline-secondary"
+                                type="button"
+                                @onclick="TogglePassword">
+                            <i class="bi @(_showPassword ? "bi-eye-slash" : "bi-eye")"></i>
+                        </button>
+                    </div>
+                    <ValidationMessage For="@(() => _loginModel.Password)"
+                                       class="text-danger small" />
+                </div>
+
+                @* Remember Me *@
+                <div class="mb-4 d-flex align-items-center">
+                    <InputCheckbox @bind-Value="_loginModel.RememberMe"
+                                   class="form-check-input me-2"
+                                   id="rememberMe" />
+                    <label class="form-check-label" for="rememberMe">
+                        Remember me for 7 days
+                    </label>
+                </div>
+
+                @* Submit Button *@
+                <button type="submit"
+                        class="btn btn-primary w-100 py-2 fw-semibold"
+                        disabled="@_isLoading">
+                    @if (_isLoading)
+                    {
+                        <span class="spinner-border spinner-border-sm me-2" />
+                        <span>Signing in...</span>
+                    }
+                    else
+                    {
+                        <i class="bi bi-box-arrow-in-right me-2"></i>
+                        <span>Sign In</span>
+                    }
+                </button>
+
+            </EditForm>
+
+            @* Demo Credentials *@
+            @* <div class="demo-credentials mt-4">
+                <p class="text-muted text-center small mb-2">
+                    <i class="bi bi-info-circle me-1"></i>
+                    Demo Credentials
+                </p>
+                <div class="row g-2">
+                    <div class="col-6">
+                        <button class="btn btn-outline-primary btn-sm w-100"
+                                @onclick="FillAdminCredentials">
+                            <i class="bi bi-shield-check me-1"></i>
+                            Admin Login
+                        </button>
+                    </div>
+                    <div class="col-6">
+                        <button class="btn btn-outline-secondary btn-sm w-100"
+                                @onclick="FillUserCredentials">
+                            <i class="bi bi-person me-1"></i>
+                            User Login
+                        </button>
+                    </div>
+                </div>
+            </div> *@
+
+            @* ── DIVIDER ── *@
+            <div class="d-flex align-items-center gap-3 mt-4 mb-3">
+                <hr class="flex-grow-1 m-0"
+                    style="border-color:#e2e8f0;" />
+                <span class="text-muted"
+                      style="font-size:11px;">OR</span>
+                <hr class="flex-grow-1 m-0"
+                    style="border-color:#e2e8f0;" />
+            </div>
+
+            @* ── REGISTER LINK ── *@
+            <div class="text-center" style="font-size:13px;">
+                Don't have an account?
+                <a href="/auth/register"
+                   class="text-primary fw-semibold
+                          text-decoration-none">
+                    Create Account
+                </a>
+            </div>
+
+        </div>
+
+        @* Footer *@
+        <p class="text-center text-muted small mt-3">
+            Task & Sales Management System v1.0 &copy; @DateTime.Now.Year
+        </p>
+    </div>
+
+</div>
+
+@* ── PAGE-SPECIFIC STYLES ── *@
+<style>
+    .login-wrapper {
+        display: flex;
+        min-height: 100vh;
+        background: #f1f5f9;
+    }
+
+    .login-left {
+        flex: 1;
+        background: linear-gradient(135deg, #1e293b 0%, #4f46e5 100%);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 40px;
+    }
+
+    .login-brand {
+        color: white;
+        max-width: 400px;
+    }
+
+    .brand-logo {
+        width: 64px;
+        height: 64px;
+        background: rgba(255,255,255,0.15);
+        border-radius: 16px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 30px;
+        margin-bottom: 24px;
+    }
+
+    .brand-title {
+        font-size: 32px;
+        font-weight: 800;
+        line-height: 1.2;
+        margin-bottom: 16px;
+    }
+
+    .brand-subtitle {
+        font-size: 16px;
+        opacity: 0.8;
+        line-height: 1.6;
+    }
+
+    .feature-item {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        margin-bottom: 10px;
+        font-size: 14px;
+        opacity: 0.9;
+    }
+
+    .login-right {
+        width: 100%;
+        max-width: 480px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        padding: 40px 24px;
+        margin: 0 auto;
+    }
+
+    .login-card {
+        background: white;
+        border-radius: 16px;
+        padding: 36px 32px;
+        width: 100%;
+        box-shadow: 0 8px 32px rgba(0,0,0,0.08);
+        border: 1px solid #e2e8f0;
+    }
+
+    .login-header {
+        text-align: center;
+        margin-bottom: 28px;
+    }
+
+    .login-icon {
+        width: 56px;
+        height: 56px;
+        background: linear-gradient(135deg, #4f46e5, #7c3aed);
+        border-radius: 14px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 26px;
+        color: white;
+        margin: 0 auto 16px;
+    }
+
+    .login-title {
+        font-size: 22px;
+        font-weight: 700;
+        color: #1e293b;
+        margin-bottom: 6px;
+    }
+
+    .login-subtitle {
+        color: #64748b;
+        font-size: 14px;
+        margin: 0;
+    }
+
+    .demo-credentials {
+        border-top: 1px solid #e2e8f0;
+        padding-top: 16px;
+    }
+
+    @@media (max-width: 576px) {
+        .login-card {
+            padding: 24px 16px;
+        }
+    }
+</style>
+
+@code {
+    private LoginRequest _loginModel = new();
+    private string? _errorMessage;
+    private bool _isLoading;
+    private bool _showPassword;
+
+    // Get return URL from query string (set by RedirectToLogin)
+    [SupplyParameterFromQuery(Name = "returnUrl")]
+    private string? ReturnUrl { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        // If user is already logged in, redirect to dashboard
+        var isAuth = await AuthService.IsAuthenticatedAsync();
+        if (isAuth)
+        {
+            RedirectToDashboard();
+        }
+    }
+
+    // ─────────────────────────────────────────────
+    // HANDLE LOGIN
+    // ─────────────────────────────────────────────
+    private async Task HandleLoginAsync()
+    {
+        _isLoading = true;
+        _errorMessage = null;
+
+        try
+        {
+            var result = await AuthService.LoginAsync(_loginModel);
+
+            if (result.Success && result.Data != null)
+            {
+                // Navigate based on role
+                if (!string.IsNullOrEmpty(ReturnUrl))
+                {
+                    NavManager.NavigateTo(
+                        Uri.UnescapeDataString(ReturnUrl));
+                }
+                else
+                {
+                    RedirectToDashboard();
+                }
+            }
+            else
+            {
+                // Show error from API
+                _errorMessage = result.Message;
+
+                if (result.Errors?.Any() == true)
+                    _errorMessage = string.Join(", ", result.Errors);
+            }
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Login error: {ex.Message}");
+            _errorMessage = "Login failed. Please try again.";
+        }
+    }
+
+    // ─────────────────────────────────────────────
+    // REDIRECT BASED ON ROLE
+    // ─────────────────────────────────────────────
+    private void RedirectToDashboard()
+    {
+        var role = AppState.CurrentUser?.Role;
+
+        NavManager.NavigateTo(
+            role == "Admin" ? "/dashboard/admin" : "/dashboard/user",
+            forceLoad: false);
+    }
+
+    // ─────────────────────────────────────────────
+    // QUICK FILL DEMO CREDENTIALS
+    // ─────────────────────────────────────────────
+    private void FillAdminCredentials()
+    {
+        _loginModel.Email = "admin@tasksales.com";
+        _loginModel.Password = "Admin@123456";
+    }
+
+    private void FillUserCredentials()
+    {
+        _loginModel.Email = "user@tasksales.com";
+        _loginModel.Password = "User@123456";
+    }
+
+    private void TogglePassword() => _showPassword = !_showPassword;
+}

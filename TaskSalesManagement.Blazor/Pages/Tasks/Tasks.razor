@@ -1,0 +1,758 @@
+﻿@page "/tasks"
+@attribute [Authorize]
+@inject ITaskService TaskService
+@inject IEmployeeService EmployeeService
+@inject AppState AppStateService
+@inject NavigationManager Nav 
+
+<PageTitle>Task Management</PageTitle>
+
+@* ── HEADER ── *@
+<PageHeader Title="Task Management"
+            Subtitle="Create, assign and track all tasks"
+            Icon="bi-check2-square"
+            ButtonText="@_addButtonText"
+            ButtonIcon="bi-plus-lg"
+            OnButtonClick="OpenCreateModal" />
+
+@* ── ALERTS ── *@
+@if (!string.IsNullOrEmpty(_alertMessage))
+{
+    <AlertMessage Message="@_alertMessage"
+                  Type="@_alertType"
+                  AutoDismissSeconds="4"
+                  OnDismiss="ClearAlert" />
+}
+
+@* ── FILTERS ── *@
+<div class="card mb-3">
+    <div class="card-body py-3 px-4">
+        <div class="row g-2 align-items-center">
+
+            <div class="col-12 col-md-4">
+                <div class="input-group input-group-sm">
+                    <span class="input-group-text">
+                        <i class="bi bi-search"></i>
+                    </span>
+                    <input type="text"
+                           class="form-control"
+                           placeholder="Search tasks..."
+                           @bind="_searchText"
+                           @bind:event="oninput"
+                           @onkeyup="OnSearchKeyUp" />
+                </div>
+            </div>
+
+            <div class="col-6 col-md-2">
+                <select class="form-select form-select-sm"
+                        @onchange="OnStatusFilterChanged">
+                    <option value="">Status</option>
+                    @foreach (var s in _statusOptions)
+                    {
+                        <option value="@s">@s</option>
+                    }
+                </select>
+            </div>
+
+            <div class="col-6 col-md-3">
+                <select class="form-select form-select-sm"
+                        @onchange="OnEmployeeFilterChanged">
+                    <option value="">All Employees</option>
+                    @foreach (var emp in _employees)
+                    {
+                        <option value="@emp.EmployeeId">
+                            @emp.Name
+                        </option>
+                    }
+                </select>
+            </div>
+
+            <div class="col-12 col-md-3 d-flex gap-2">
+                <button class="btn btn-sm btn-outline-secondary"
+                        @onclick="ResetFilters">
+                    <i class="bi bi-x-circle me-1"></i>Reset
+                </button>
+                <button class="btn btn-sm btn-primary"
+                        @onclick="LoadTasksAsync">
+                    <i class="bi bi-arrow-clockwise me-1"></i>Refresh
+                </button>
+            </div>
+
+        </div>
+    </div>
+</div>
+
+@* ── TASK TABLE ── *@
+<DataCard Title="Tasks"
+          Icon="bi-list-check"
+          Badge="@_totalCount.ToString()"
+          IsLoading="_isLoading"
+          LoadingMessage="Loading tasks...">
+    <Body>
+        @if (!_tasks.Any() && !_isLoading)
+        {
+            <EmptyState Icon="bi-inbox"
+                        Title="No Tasks Found"
+                        Message="No tasks match your current filters."
+                        ButtonText="@_addButtonText"
+                        ButtonIcon="bi-plus-lg"
+                        OnButtonClick="OpenCreateModal" />
+        }
+        else
+        {
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th class="ts-th">#</th>
+                            <th class="ts-th">Title</th>
+                            <th class="ts-th">Assigned To</th>
+                            <th class="ts-th">Priority</th>
+                            <th class="ts-th">Status</th>
+                            <th class="ts-th">Due Date</th>
+                            <th class="ts-th">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @for (int i = 0; i < _tasks.Count; i++)
+                        {
+                            var task = _tasks[i];
+                            <tr>
+                                <td class="ts-td text-muted"
+                                    style="font-size:12px;">
+                                   #@((_currentPage - 1) * PageSize + i + 1)
+                                </td>
+                                <td class="ts-td">
+                                    <div class="fw-semibold"
+                                         style="font-size:13px;">
+                                        @task.Title.Truncate(40)
+                                    </div>
+                                    @if (!string.IsNullOrEmpty(task.Description))
+                                    {
+                                        <div class="text-muted"
+                                             style="font-size:11px;">
+                                            @task.Description.Truncate(50)
+                                        </div>
+                                    }
+                                </td>
+                                <td class="ts-td">
+                                    @if (!string.IsNullOrEmpty(task.AssignedEmployeeName))
+                                    {
+                                        <div class="d-flex align-items-center gap-2">
+                                            <div class="emp-avatar">
+                                                @task.AssignedEmployeeName[0]
+                                            </div>
+                                            <span style="font-size:12px;">
+                                                @task.AssignedEmployeeName
+                                            </span>
+                                        </div>
+                                    }
+                                    else
+                                    {
+                                        <span class="text-muted"
+                                              style="font-size:12px;">
+                                            Unassigned
+                                        </span>
+                                    }
+                                </td>
+                                <td class="ts-td">
+                                    <StatusBadge Status="@task.Priority"
+                                                 Type="priority" />
+                                </td>
+                                <td class="ts-td">
+                                    <StatusBadge Status="@task.Status"
+                                                 Type="task" />
+                                </td>
+                                <td class="ts-td">
+                                    <span style="font-size:12px;"
+                                          class="@GetDueDateClass(task)">
+                                        @task.DueDate.ToShortDate()
+                                    </span>
+                                </td>
+                                <td class="ts-td">
+                                    <div class="d-flex gap-1">
+                                        <ActionButton Icon="bi-pencil"
+                                                      Class="btn-outline-primary"
+                                                      Title="Edit"
+                                                      OnClick="@(() => OpenEditModal(task))" />
+
+                                        @if (AppStateService.IsAdmin)
+                                        {
+                                            <ActionButton Icon="bi-trash"
+                                                          Class="btn-outline-danger"
+                                                          Title="Delete"
+                                                          OnClick="@(() => ConfirmDelete(task))" />
+                                        }
+
+                                        <div class="dropdown">
+                                            <button class="btn btn-sm
+                                                           btn-outline-secondary
+                                                           dropdown-toggle"
+                                                    data-bs-toggle="dropdown">
+                                                Status
+                                            </button>
+                                            <ul class="dropdown-menu shadow border-0">
+                                                @foreach (var st in _statusOptions)
+                                                {
+                                                    var statusVal = st;
+                                                    var taskId = task.TaskId;
+                                                    <li>
+                                                        <button class="dropdown-item py-1"
+                                                                style="font-size:13px;"
+                                                                @onclick="@(() => ChangeStatusAsync(taskId, statusVal))">
+                                                            <StatusBadge Status="@statusVal"
+                                                                         Type="task" />
+                                                        </button>
+                                                    </li>
+                                                }
+                                            </ul>
+                                        </div>
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+
+            @* Pagination *@
+            @if (_totalPages > 1)
+            {
+                <div class="d-flex justify-content-between
+                            align-items-center px-4 py-3
+                            border-top">
+                    <span class="text-muted" style="font-size:13px;">
+                        Showing @_tasks.Count of @_totalCount tasks
+                    </span>
+                    <div class="d-flex gap-2">
+                        <button class="btn btn-sm btn-outline-secondary"
+                                disabled="@(_currentPage <= 1)"
+                                @onclick="PreviousPage">
+                            <i class="bi bi-chevron-left"></i>
+                        </button>
+                        <span class="btn btn-sm btn-primary disabled">
+                            @_currentPage / @_totalPages
+                        </span>
+                        <button class="btn btn-sm btn-outline-secondary"
+                                disabled="@(_currentPage >= _totalPages)"
+                                @onclick="NextPage">
+                            <i class="bi bi-chevron-right"></i>
+                        </button>
+                    </div>
+                </div>
+            }
+        }
+    </Body>
+</DataCard>
+
+@* ── CREATE / EDIT MODAL ── *@
+@if (_showModal)
+{
+    <div class="modal-backdrop fade show" style="z-index:1050;"></div>
+    <div class="modal fade show d-block" style="z-index:1055;" tabindex="-1">
+        <div class="modal-dialog modal-dialog-centered modal-lg">
+            <div class="modal-content border-0 shadow-lg rounded-4">
+
+                <div class="modal-header border-0 pb-0">
+                    <h5 class="modal-title fw-bold">
+                        <i class="bi bi-check2-square me-2 text-primary"></i>
+                        @_modalTitle
+                    </h5>
+                    <button type="button" class="btn-close"
+                            @onclick="CloseModal">
+                    </button>
+                </div>
+
+                <div class="modal-body">
+                    <EditForm Model="_taskForm"
+                              OnValidSubmit="SaveTaskAsync">
+                        <DataAnnotationsValidator />
+
+                        <div class="row g-3">
+
+                            <div class="col-12">
+                                <label class="form-label fw-semibold">
+                                    Title <span class="text-danger">*</span>
+                                </label>
+                                <InputText @bind-Value="_taskForm.Title"
+                                           class="form-control"
+                                           placeholder="Enter task title" />
+                                <ValidationMessage For="@(() => _taskForm.Title)"
+                                                   class="text-danger small" />
+                            </div>
+
+                            <div class="col-12">
+                                <label class="form-label fw-semibold">
+                                    Description
+                                </label>
+                                <InputTextArea @bind-Value="_taskForm.Description"
+                                               class="form-control"
+                                               rows="3"
+                                               placeholder="Task description (optional)" />
+                            </div>
+
+                            <div class="col-12 col-md-6">
+                                <label class="form-label fw-semibold">
+                                    Assign To Employee
+                                </label>
+                                <InputSelect @bind-Value="_taskForm.AssignedEmployeeId"
+                                             class="form-select">
+                                    <option value="">-- Unassigned --</option>
+                                    @foreach (var emp in _employees)
+                                    {
+                                        <option value="@emp.EmployeeId">
+                                            @emp.Name
+                                        </option>
+                                    }
+                                </InputSelect>
+                            </div>
+
+                            <div class="col-12 col-md-6">
+                                <label class="form-label fw-semibold">
+                                    Priority <span class="text-danger">*</span>
+                                </label>
+                                <InputSelect @bind-Value="_taskForm.Priority"
+                                             class="form-select">
+                                    @foreach (var p in _priorityOptions)
+                                    {
+                                        <option value="@p">@p</option>
+                                    }
+                                </InputSelect>
+                                <ValidationMessage For="@(() => _taskForm.Priority)"
+                                                   class="text-danger small" />
+                            </div>
+
+                            <div class="col-12 col-md-6">
+                                <label class="form-label fw-semibold">
+                                    Status <span class="text-danger">*</span>
+                                </label>
+                                <InputSelect @bind-Value="_taskForm.Status"
+                                             class="form-select">
+                                    @foreach (var s in _statusOptions)
+                                    {
+                                        <option value="@s">@s</option>
+                                    }
+                                </InputSelect>
+                            </div>
+
+                            <div class="col-12 col-md-6">
+                                <label class="form-label fw-semibold">
+                                    Due Date <span class="text-danger">*</span>
+                                </label>
+                                <InputDate @bind-Value="_taskForm.DueDate"
+                                           class="form-control" />
+                                <ValidationMessage For="@(() => _taskForm.DueDate)"
+                                                   class="text-danger small" />
+                            </div>
+
+                        </div>
+
+                        <div class="d-flex justify-content-end gap-2 mt-4">
+                            <button type="button"
+                                    class="btn btn-light px-4"
+                                    @onclick="CloseModal">
+                                Cancel
+                            </button>
+                            <button type="submit"
+                                    class="btn btn-primary px-4"
+                                    disabled="@_isSaving">
+                                @if (_isSaving)
+                                {
+                                    <span class="spinner-border
+                                                 spinner-border-sm me-2">
+                                    </span>
+                                }
+                                @_saveButtonText
+                            </button>
+                        </div>
+
+                    </EditForm>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@* ── CONFIRM DELETE DIALOG ── *@
+<ConfirmDialog @ref="_confirmDialog"
+               Title="Delete Task"
+               Message="@_deleteMessage"
+               ConfirmText="Delete"
+               ConfirmClass="btn-danger"
+               Icon="bi-trash"
+               OnConfirm="DeleteTaskAsync" />
+
+@* ── CHANGED: Task Completed Feedback Prompt Modal ── *@
+@if (_showCompletedModal)
+{
+    <div class="modal-backdrop fade show" style="z-index:1060;"></div>
+    <div class="modal fade show d-block" style="z-index:1065;" tabindex="-1">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content border-0 shadow-lg rounded-4">
+
+                <div class="modal-body text-center py-4 px-4">
+                    <div class="mb-3" style="font-size:48px;">&#x1F389;</div>
+                    <h5 class="fw-bold mb-2">Task Completed!</h5>
+                    <p class="text-muted mb-4" style="font-size:14px;">
+                        Great work! Would you like to leave feedback for this task?
+                    </p>
+                    <div class="d-flex justify-content-center gap-3">
+                        <button class="btn btn-light px-4"
+                                @onclick="CloseCompletedModal">
+                            Skip
+                        </button>
+                        <button class="btn btn-primary px-4"
+                                @onclick="NavigateToFeedback">
+                            <i class="bi bi-chat-dots me-2"></i>Give Feedback
+                        </button>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+    </div>
+}
+@* ── END CHANGED ── *@
+
+<style>
+    .ts-th {
+        font-size: 11px;
+        font-weight: 700;
+        text-transform: uppercase;
+        color: #64748b;
+        padding: 12px 16px;
+        white-space: nowrap;
+    }
+
+    .ts-td {
+        padding: 12px 16px;
+    }
+
+    .emp-avatar {
+        width: 28px;
+        height: 28px;
+        border-radius: 8px;
+        background: linear-gradient(135deg, #4f46e5, #7c3aed);
+        color: white;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 11px;
+        font-weight: 700;
+        flex-shrink: 0;
+        text-transform: uppercase;
+    }
+</style>
+
+@code {
+    // ── STATE ─────────────────────────────────────
+    private bool _isLoading = true;
+    private bool _isSaving = false;
+    private bool _showModal = false;
+    private bool _isEditMode = false;
+    private int _editTaskId = 0;
+    private string _alertMessage = string.Empty;
+    private string _alertType = "success";
+    private string _deleteMessage = string.Empty;
+    private string _searchText = string.Empty;
+    private string _filterStatus = string.Empty;
+    private int? _filterEmpId = null;
+    private int _currentPage = 1;
+    private int _totalPages = 1;
+    private int _totalCount = 0;
+    private const int PageSize = 15;
+
+    // ── CHANGED: fields for completed-task popup ──
+    private bool _showCompletedModal = false;
+    private int _completedTaskId = 0;
+    // ── END CHANGED ──
+
+    private List<TaskResponse> _tasks = new();
+    private List<EmployeeSummary> _employees = new();
+
+    private ConfirmDialog? _confirmDialog;
+    private TaskResponse? _taskToDelete;
+
+    private CreateTaskRequest _taskForm = new();
+
+    private string _modalTitle = "Create Task";
+    private string _saveButtonText = "Create Task";
+    private string _addButtonText = "Add Task";
+
+    private List<string> _statusOptions = Models.Tasks.TaskStatus.All;
+    private List<string> _priorityOptions = Models.Tasks.TaskPriority.All;
+
+    // ── LIFECYCLE ─────────────────────────────────
+    protected override async Task OnInitializedAsync()
+    {
+        _addButtonText = AppStateService.IsAdmin
+            ? "Add Task" : "Request Task";
+
+        await Task.WhenAll(LoadTasksAsync(), LoadEmployeesAsync());
+    }
+
+    // ── LOAD TASKS ────────────────────────────────
+    private async Task LoadTasksAsync()
+    {
+        _isLoading = true;
+        try
+        {
+            var result = await TaskService.GetTasksAsync(
+                pageNumber: _currentPage,
+                pageSize: PageSize,
+                status: string.IsNullOrEmpty(_filterStatus)
+                                ? null : _filterStatus,
+                employeeId: _filterEmpId);
+
+            if (result.Success && result.Data != null)
+            {
+                _tasks = result.Data.Items;
+                _totalCount = result.Data.TotalCount;
+                _totalPages = result.Data.TotalPages;
+            }
+            else
+            {
+                SetAlert(result.Message, "warning");
+            }
+        }
+        catch (Exception)
+        {
+            SetAlert("Failed to load tasks.", "danger");
+        }
+        finally
+        {
+            _isLoading = false;
+        }
+    }
+
+    // ── LOAD EMPLOYEES FOR DROPDOWN ───────────────
+    private async Task LoadEmployeesAsync()
+    {
+        var result = await EmployeeService.GetEmployeeSummariesAsync();
+        if (result.Success && result.Data != null)
+            _employees = result.Data;
+    }
+
+    // ── FILTERS ───────────────────────────────────
+    private async Task OnStatusFilterChanged(
+        Microsoft.AspNetCore.Components.ChangeEventArgs e)
+    {
+        _filterStatus = e.Value?.ToString() ?? string.Empty;
+        _currentPage = 1;
+        await LoadTasksAsync();
+    }
+
+    private async Task OnEmployeeFilterChanged(
+        Microsoft.AspNetCore.Components.ChangeEventArgs e)
+    {
+        var val = e.Value?.ToString();
+        _filterEmpId = int.TryParse(val, out var id) ? id : null;
+        _currentPage = 1;
+        await LoadTasksAsync();
+    }
+
+    private async Task OnSearchKeyUp(
+        Microsoft.AspNetCore.Components.Web.KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter")
+            await LoadTasksAsync();
+    }
+
+    private async Task ResetFilters()
+    {
+        _filterStatus = string.Empty;
+        _filterEmpId = null;
+        _searchText = string.Empty;
+        _currentPage = 1;
+        await LoadTasksAsync();
+    }
+
+    // ── PAGINATION ────────────────────────────────
+    private async Task PreviousPage()
+    {
+        if (_currentPage > 1)
+        {
+            _currentPage--;
+            await LoadTasksAsync();
+        }
+    }
+
+    private async Task NextPage()
+    {
+        if (_currentPage < _totalPages)
+        {
+            _currentPage++;
+            await LoadTasksAsync();
+        }
+    }
+
+    // ── MODAL OPEN/CLOSE ──────────────────────────
+    private void OpenCreateModal()
+    {
+        _isEditMode = false;
+        _editTaskId = 0;
+        _modalTitle = "Create New Task";
+        _saveButtonText = "Create Task";
+        _taskForm = new CreateTaskRequest
+        {
+            Priority = "Medium",
+            Status = "Pending",
+            DueDate = DateTime.Today.AddDays(7)
+        };
+        _showModal = true;
+    }
+
+    private void OpenEditModal(TaskResponse task)
+    {
+        _isEditMode = true;
+        _editTaskId = task.TaskId;
+        _modalTitle = "Edit Task";
+        _saveButtonText = "Save Changes";
+        _taskForm = new CreateTaskRequest
+        {
+            Title = task.Title,
+            Description = task.Description,
+            AssignedEmployeeId = task.AssignedEmployeeId,
+            Priority = task.Priority,
+            Status = task.Status,
+            DueDate = task.DueDate
+        };
+        _showModal = true;
+    }
+
+    private void CloseModal() => _showModal = false;
+
+    // ── SAVE TASK (Create or Update) ──────────────
+    private async Task SaveTaskAsync()
+    {
+        _isSaving = true;
+        try
+        {
+            ApiResponse<TaskResponse> result;
+
+            if (_isEditMode)
+            {
+                var updateReq = new UpdateTaskRequest
+                {
+                    Title = _taskForm.Title,
+                    Description = _taskForm.Description,
+                    AssignedEmployeeId = _taskForm.AssignedEmployeeId,
+                    Priority = _taskForm.Priority,
+                    Status = _taskForm.Status,
+                    DueDate = _taskForm.DueDate
+                };
+                result = await TaskService.UpdateTaskAsync(_editTaskId, updateReq);
+            }
+            else
+            {
+                result = await TaskService.CreateTaskAsync(_taskForm);
+            }
+
+            if (result.Success)
+            {
+                _showModal = false;
+                var action = _isEditMode ? "updated" : "created";
+                SetAlert("Task " + action + " successfully.", "success");
+                await LoadTasksAsync();
+            }
+            else
+            {
+                SetAlert(result.Message, "danger");
+            }
+        }
+        catch (Exception)
+        {
+            SetAlert("An error occurred. Please try again.", "danger");
+        }
+        finally
+        {
+            _isSaving = false;
+        }
+    }
+
+    // ── CHANGE STATUS ─────────────────────────────
+    private async Task ChangeStatusAsync(int taskId, string status)
+    {
+        var result = await TaskService.UpdateTaskStatusAsync(taskId, status);
+        if (result.Success)
+        {
+            SetAlert("Status updated to " + status + ".", "success");
+            await LoadTasksAsync();
+
+            // ── CHANGED: prompt for feedback when task is completed ──
+            if (status == "Completed")
+            {
+                _completedTaskId = taskId;
+                _showCompletedModal = true;
+            }
+            // ── END CHANGED ──
+        }
+        else
+        {
+            SetAlert(result.Message, "danger");
+        }
+    }
+
+    // ── DELETE ────────────────────────────────────
+    private async Task ConfirmDelete(TaskResponse task)
+    {
+        _taskToDelete = task;
+        _deleteMessage = "Are you sure you want to delete task: "
+                         + task.Title + "? This cannot be undone.";
+
+        if (_confirmDialog != null)
+            await _confirmDialog.ShowAsync();
+    }
+
+    private async Task DeleteTaskAsync()
+    {
+        if (_taskToDelete == null) return;
+
+        var result = await TaskService.DeleteTaskAsync(_taskToDelete.TaskId);
+
+        if (result.Success)
+        {
+            SetAlert("Task deleted successfully.", "success");
+            await LoadTasksAsync();
+        }
+        else
+        {
+            SetAlert(result.Message, "danger");
+        }
+
+        _taskToDelete = null;
+    }
+
+    // ── CHANGED: Completed modal helpers ──────────
+    private void CloseCompletedModal() => _showCompletedModal = false;
+
+    private void NavigateToFeedback()
+    {
+        _showCompletedModal = false;
+        Nav.NavigateTo($"/feedback?taskId={_completedTaskId}");
+    }
+    // ── END CHANGED ──
+
+    // ── HELPERS ───────────────────────────────────
+    private void SetAlert(string message, string type)
+    {
+        _alertMessage = message;
+        _alertType = type;
+    }
+
+    private void ClearAlert() => _alertMessage = string.Empty;
+
+    private string GetDueDateClass(TaskResponse task)
+    {
+        if (task.Status == "Completed" || task.Status == "Cancelled")
+            return "text-muted";
+
+        if (task.DueDate < DateTime.Now)
+            return "text-danger fw-semibold";
+
+        if (task.DueDate < DateTime.Now.AddDays(3))
+            return "text-warning fw-semibold";
+
+        return string.Empty;
+    }
+}

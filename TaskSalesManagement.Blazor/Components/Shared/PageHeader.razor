@@ -1,0 +1,83 @@
+﻿@* Components/Shared/PageHeader.razor
+   Reusable page header with title, subtitle, and action button.
+   Usage:
+     <PageHeader Title="Task Management"
+                 Subtitle="Manage all tasks"
+                 Icon="bi-check2-square"
+                 ButtonText="Add Task"
+                 ButtonIcon="bi-plus-lg"
+                 OnButtonClick="OpenCreateModal" /> *@
+
+<div class="page-header mb-4">
+
+    @* Left - Title Section *@
+    <div class="d-flex align-items-center gap-3">
+
+        @* Icon Badge *@
+        @if (!string.IsNullOrEmpty(Icon))
+        {
+            <div class="page-icon">
+                <i class="bi @Icon"></i>
+            </div>
+        }
+
+        @* Title and Subtitle *@
+        <div>
+            <h1 class="page-title">@Title</h1>
+            @if (!string.IsNullOrEmpty(Subtitle))
+            {
+                <p class="page-subtitle mb-0">@Subtitle</p>
+            }
+        </div>
+    </div>
+
+    @* Right - Actions *@
+    <div class="d-flex align-items-center gap-2">
+
+        @* Extra content slot (filters, search etc.) *@
+        @if (Actions != null)
+        {
+            @Actions
+        }
+
+        @* Primary action button *@
+        @if (!string.IsNullOrEmpty(ButtonText))
+        {
+            <button class="btn btn-primary d-flex
+                               align-items-center gap-2 px-3"
+                    @onclick="OnButtonClick">
+                @if (!string.IsNullOrEmpty(ButtonIcon))
+                {
+                    <i class="bi @ButtonIcon"></i>
+                }
+                <span>@ButtonText</span>
+            </button>
+        }
+
+    </div>
+</div>
+
+<style>
+    .page-icon {
+        width: 44px;
+        height: 44px;
+        background: linear-gradient(135deg, rgba(79,70,229,0.12), rgba(124,58,237,0.12));
+        border-radius: 12px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        color: var(--primary);
+        font-size: 20px;
+        flex-shrink: 0;
+    }
+</style>
+
+@code {
+    [Parameter] public string Title { get; set; } = string.Empty;
+    [Parameter] public string Subtitle { get; set; } = string.Empty;
+    [Parameter] public string Icon { get; set; } = string.Empty;
+    [Parameter] public string ButtonText { get; set; } = string.Empty;
+    [Parameter] public string ButtonIcon { get; set; } = "bi-plus-lg";
+    [Parameter] public EventCallback OnButtonClick { get; set; }
+    [Parameter] public RenderFragment? Actions { get; set; }
+}

@@ -1,0 +1,59 @@
+﻿@* Components/UI/StatCard.razor
+   Dashboard summary statistic card.
+   Usage:
+     <StatCard Title="Total Sales"
+               Value="₹1,24,500"
+               Icon="bi-graph-up"
+               GradientClass="bg-gradient-primary"
+               Trend="+12%"
+               TrendUp="true"
+               Subtitle="This month" /> *@
+
+<div class="summary-card @GradientClass h-100">
+
+    @* Top Row: Title + Icon *@
+    <div class="d-flex justify-content-between align-items-start">
+        <div>
+            <p class="card-title mb-1">@Title</p>
+            <p class="card-value mb-0">@Value</p>
+        </div>
+        <div class="card-icon">
+            <i class="bi @Icon"></i>
+        </div>
+    </div>
+
+    @* Bottom Row: Trend + Subtitle *@
+    <div class="d-flex align-items-center gap-2 mt-3">
+        @if (!string.IsNullOrEmpty(Trend))
+        {
+            <span class="d-inline-flex align-items-center gap-1"
+                  style="font-size:12px;opacity:0.9;">
+                <i class="bi @(TrendUp ? "bi-arrow-up" : "bi-arrow-down")
+                               @(TrendUp ? "" : "")"></i>
+                @Trend
+            </span>
+        }
+        @if (!string.IsNullOrEmpty(Subtitle))
+        {
+            <span style="font-size:12px;opacity:0.75;">
+                @Subtitle
+            </span>
+        }
+    </div>
+
+    @* Decorative background circle *@
+    <div style="position:absolute;right:-20px;bottom:-20px;
+                width:100px;height:100px;border-radius:50%;
+                background:rgba(255,255,255,0.06);pointer-events:none;">
+    </div>
+</div>
+
+@code {
+    [Parameter] public string Title { get; set; } = string.Empty;
+    [Parameter] public string Value { get; set; } = "0";
+    [Parameter] public string Icon { get; set; } = "bi-circle";
+    [Parameter] public string GradientClass { get; set; } = "bg-gradient-primary";
+    [Parameter] public string Trend { get; set; } = string.Empty;
+    [Parameter] public bool TrendUp { get; set; } = true;
+    [Parameter] public string Subtitle { get; set; } = string.Empty;
+}

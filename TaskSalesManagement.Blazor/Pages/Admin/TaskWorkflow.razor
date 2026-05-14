@@ -1,0 +1,690 @@
+﻿@page "/task-workflow"
+@attribute [Authorize(Roles = "Admin")]
+@inject AppState AppState
+@inject NavigationManager NavManager
+
+<PageTitle>Task Workflow</PageTitle>
+
+<style>
+    /* ── Page wrapper ── */
+    .wf-outer {
+        background: #080818;
+        min-height: calc(100vh - 60px);
+        padding: 24px 24px 48px;
+        font-family: 'Segoe UI', sans-serif;
+        color: #e9d5ff;
+    }
+
+    /* ── Header ── */
+    .wf-title {
+        font-size: 22px;
+        font-weight: 600;
+        color: #c4b5fd;
+        margin-bottom: 4px;
+    }
+    .wf-subtitle {
+        font-size: 12px;
+        color: #4b5563;
+        margin-bottom: 20px;
+    }
+
+    /* ── Legend ── */
+    .wf-legend {
+        display: flex;
+        gap: 20px;
+        flex-wrap: wrap;
+        background: #0d0d24;
+        border: 1px solid #1e1b4b;
+        border-radius: 8px;
+        padding: 10px 16px;
+        margin-bottom: 22px;
+    }
+    .wf-leg {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        font-size: 11px;
+        color: #6b7280;
+    }
+    .wf-dot {
+        width: 10px;
+        height: 10px;
+        border-radius: 50%;
+        flex-shrink: 0;
+    }
+
+    /* ── Custom tabs ── */
+    .wf-tabs {
+        display: flex;
+        gap: 2px;
+        border-bottom: 1px solid #1e1b4b;
+        margin-bottom: 22px;
+    }
+    .wf-tab {
+        background: none;
+        border: none;
+        border-bottom: 2px solid transparent;
+        padding: 10px 20px;
+        color: #4b5563;
+        cursor: pointer;
+        font-size: 13px;
+        font-family: 'Segoe UI', sans-serif;
+        transition: color .2s, border-color .2s;
+    }
+    .wf-tab:hover { color: #a78bfa; }
+    .wf-tab.active {
+        color: #a78bfa;
+        border-bottom-color: #7c3aed;
+    }
+
+    /* ── SVG scroll container ── */
+    .svg-scroll { overflow-x: auto; }
+
+    /* ── Status badge strip ── */
+    .status-strip {
+        display: flex;
+        gap: 12px;
+        flex-wrap: wrap;
+        margin-top: 24px;
+    }
+    .status-badge {
+        flex: 1;
+        min-width: 180px;
+        padding: 12px 16px;
+        border-radius: 10px;
+        border: 1px solid;
+    }
+    .status-badge .badge-label {
+        font-size: 11px;
+        font-weight: 600;
+        margin-bottom: 6px;
+        display: inline-block;
+        padding: 3px 10px;
+        border-radius: 20px;
+    }
+    .status-badge p { font-size: 12px; color: #6b7280; margin: 0; }
+
+    /* ── Loading ── */
+    .wf-loading {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        min-height: 60vh;
+        gap: 12px;
+        color: #a78bfa;
+        font-size: 14px;
+    }
+</style>
+
+@if (!isLoaded)
+{
+    <div style="background:#080818;min-height:100vh">
+        <div class="wf-loading">
+            <div class="spinner-border spinner-border-sm"
+                 style="color:#7c3aed;width:18px;height:18px;border-width:2px"></div>
+            <span>Loading workflow...</span>
+        </div>
+    </div>
+}
+else
+{
+    <div class="wf-outer">
+
+        <div class="wf-title">🔄 Workflow &amp; Architecture</div>
+        <div class="wf-subtitle">Task and Sales Management System · Full-stack Blazor · .NET 8</div>
+
+        <!-- Legend -->
+        <div class="wf-legend">
+            <div class="wf-leg"><div class="wf-dot" style="background:#7c3aed"></div>Admin Action</div>
+            <div class="wf-leg"><div class="wf-dot" style="background:#10b981"></div>Employee Action</div>
+            <div class="wf-leg"><div class="wf-dot" style="background:#f59e0b"></div>System State</div>
+            <div class="wf-leg"><div class="wf-dot" style="background:#6366f1"></div>Shared / Logged</div>
+            <div class="wf-leg"><div class="wf-dot" style="background:#3b82f6"></div>Data Layer</div>
+        </div>
+
+        <!-- Custom Tabs -->
+        <div class="wf-tabs">
+            <button class="wf-tab @(activeTab == 0 ? "active" : "")" @onclick='() => activeTab = 0'>🔄 Task Flow Diagram</button>
+            <button class="wf-tab @(activeTab == 1 ? "active" : "")" @onclick='() => activeTab = 1'>🏗️ Project Architecture</button>
+        </div>
+
+        <!-- ═══════════════════════════════════════════════ -->
+        <!--  TAB 1 — Dark SVG Task Flow Diagram            -->
+        <!-- ═══════════════════════════════════════════════ -->
+        @if (activeTab == 0)
+        {
+            <div class="svg-scroll">
+                <svg viewBox="0 0 900 1460"
+                     xmlns="http://www.w3.org/2000/svg"
+                     style="width:100%;max-width:900px;min-width:600px;font-family:'Segoe UI',sans-serif">
+
+                    <defs>
+                        <!-- Arrow markers -->
+                        <marker id="arr"   markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
+                            <polygon points="0 0,8 3,0 6" fill="#5b21b6" />
+                        </marker>
+                        <marker id="arr-g" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
+                            <polygon points="0 0,8 3,0 6" fill="#059669" />
+                        </marker>
+                        <marker id="arr-a" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
+                            <polygon points="0 0,8 3,0 6" fill="#d97706" />
+                        </marker>
+                        <marker id="arr-b" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
+                            <polygon points="0 0,8 3,0 6" fill="#3b82f6" />
+                        </marker>
+                        <!-- Glow filter -->
+                        <filter id="glow" x="-25%" y="-25%" width="150%" height="150%">
+                            <feGaussianBlur stdDeviation="5" result="blur" />
+                            <feComposite in="SourceGraphic" in2="blur" operator="over" />
+                        </filter>
+                    </defs>
+
+                    <!-- ── BACKGROUND ── -->
+                    <rect width="900" height="1460" fill="#080818" />
+
+                    <!-- ═══════════════════════════════════════ -->
+                    <!--  SECTION BANDS                         -->
+                    <!-- ═══════════════════════════════════════ -->
+
+                    <!-- STARTUP -->
+                    <rect x="0" y="58"  width="900" height="116" fill="#ffffff03" />
+                    <text x="14" y="80"  font-size="9" font-weight="700" letter-spacing="1.5" fill="#2d2d5a">STARTUP</text>
+
+                    <!-- AUTHENTICATION -->
+                    <rect x="0" y="182" width="900" height="220" fill="#0d0020" opacity="0.5" />
+                    <text x="14" y="204" font-size="9" font-weight="700" letter-spacing="1.5" fill="#2d2d5a">AUTHENTICATION</text>
+
+                    <!-- ROLE ROUTING -->
+                    <rect x="0" y="410" width="900" height="138" fill="#ffffff02" />
+                    <text x="14" y="432" font-size="9" font-weight="700" letter-spacing="1.5" fill="#2d2d5a">ROLE ROUTING</text>
+
+                    <!-- ADMIN FLOW lane -->
+                    <rect x="0"   y="556" width="450" height="540" fill="#12001a" opacity="0.45" />
+                    <text x="14"  y="576" font-size="9" font-weight="700" letter-spacing="1.5" fill="#2d2d5a">ADMIN FLOW</text>
+
+                    <!-- EMPLOYEE FLOW lane -->
+                    <rect x="460" y="556" width="440" height="540" fill="#001a10" opacity="0.45" />
+                    <text x="474" y="576" font-size="9" font-weight="700" letter-spacing="1.5" fill="#2d2d5a">EMPLOYEE FLOW</text>
+
+                    <!-- DATA LAYER -->
+                    <rect x="0" y="1108" width="900" height="148" fill="#000a1a" opacity="0.55" />
+                    <text x="14" y="1128" font-size="9" font-weight="700" letter-spacing="1.5" fill="#2d2d5a">DATA LAYER</text>
+
+                    <!-- COMPLETE -->
+                    <rect x="0" y="1264" width="900" height="196" fill="#0a0020" opacity="0.4" />
+                    <text x="14" y="1284" font-size="9" font-weight="700" letter-spacing="1.5" fill="#2d2d5a">COMPLETE</text>
+
+                    <!-- ═══════════════════════════════════════ -->
+                    <!--  NODE 1 — Application Start (oval)     -->
+                    <!-- ═══════════════════════════════════════ -->
+                    <ellipse cx="450" cy="117" rx="158" ry="40" fill="#3b0764" opacity="0.35" filter="url(#glow)" />
+                    <ellipse cx="450" cy="117" rx="158" ry="40" fill="#1e1040" stroke="#7c3aed" stroke-width="1.5" />
+                    <text x="450" y="112" text-anchor="middle" font-size="12" font-weight="600" fill="#e9d5ff">⚡ Application Start</text>
+                    <text x="450" y="129" text-anchor="middle" font-size="9"  fill="#7c6faa">.NET 8 · Blazor Server · ASP.NET Core · SignalR</text>
+
+                    <!-- Arrow down from start, splits to Login and Register -->
+                    <line x1="450" y1="157" x2="450" y2="192" stroke="#4c1d95" stroke-width="1.5" />
+                    <line x1="300" y1="192" x2="600" y2="192" stroke="#4c1d95" stroke-width="1.5" />
+                    <line x1="300" y1="192" x2="300" y2="214" stroke="#4c1d95" stroke-width="1.5" marker-end="url(#arr)" />
+                    <line x1="600" y1="192" x2="600" y2="214" stroke="#4c1d95" stroke-width="1.5" marker-end="url(#arr)" />
+
+                    <!-- ═══════════════════════════════════════ -->
+                    <!--  NODE 2 — Login                        -->
+                    <!-- ═══════════════════════════════════════ -->
+                    <rect x="192" y="214" width="216" height="68" rx="9" fill="#1e1040" stroke="#7c3aed" stroke-width="1.5" />
+                    <rect x="192" y="214" width="216" height="68" rx="9" fill="#7c3aed" opacity="0.09" />
+                    <text x="300" y="238" text-anchor="middle" font-size="12" font-weight="600" fill="#ddd6fe">🔐 Login</text>
+                    <text x="300" y="255" text-anchor="middle" font-size="9"  fill="#a78bfa">DoLogin.cshtml · POST</text>
+                    <text x="300" y="270" text-anchor="middle" font-size="9"  fill="#6d5f9a">BCrypt verify · session set</text>
+
+                    <!-- ═══════════════════════════════════════ -->
+                    <!--  NODE 3 — Register                     -->
+                    <!-- ═══════════════════════════════════════ -->
+                    <rect x="492" y="214" width="216" height="68" rx="9" fill="#1e1040" stroke="#7c3aed" stroke-width="1.5" />
+                    <rect x="492" y="214" width="216" height="68" rx="9" fill="#7c3aed" opacity="0.09" />
+                    <text x="600" y="238" text-anchor="middle" font-size="12" font-weight="600" fill="#ddd6fe">📝 Register</text>
+                    <text x="600" y="255" text-anchor="middle" font-size="9"  fill="#a78bfa">AuthController · POST</text>
+                    <text x="600" y="270" text-anchor="middle" font-size="9"  fill="#6d5f9a">BCrypt hash · save to SQL Server</text>
+
+                    <!-- Converge lines from Login/Register to Assign Role diamond -->
+                    <line x1="300" y1="282" x2="300" y2="398" stroke="#4c1d95" stroke-width="1.5" />
+                    <line x1="600" y1="282" x2="600" y2="398" stroke="#4c1d95" stroke-width="1.5" />
+                    <line x1="300" y1="398" x2="450" y2="398" stroke="#4c1d95" stroke-width="1.5" />
+                    <line x1="600" y1="398" x2="450" y2="398" stroke="#4c1d95" stroke-width="1.5" />
+                    <text x="450" y="393" text-anchor="middle" font-size="9" fill="#4b5563">— role assigned —</text>
+                    <line x1="450" y1="398" x2="450" y2="416" stroke="#4c1d95" stroke-width="1.5" marker-end="url(#arr)" />
+
+                    <!-- ═══════════════════════════════════════ -->
+                    <!--  NODE 4 — Assign Role (diamond)        -->
+                    <!-- ═══════════════════════════════════════ -->
+                    <polygon points="450,418 538,462 450,506 362,462" fill="#3b0764" opacity="0.3" filter="url(#glow)" />
+                    <polygon points="450,418 538,462 450,506 362,462" fill="#1e1040" stroke="#a78bfa" stroke-width="1.5" />
+                    <text x="450" y="458" text-anchor="middle" font-size="11" font-weight="600" fill="#e9d5ff">🎭 Assign Role</text>
+                    <text x="450" y="474" text-anchor="middle" font-size="9"  fill="#a78bfa">Admin · Employee</text>
+
+                    <!-- Branch left → Admin -->
+                    <line x1="362" y1="462" x2="200" y2="462" stroke="#4c1d95" stroke-width="1.5" />
+                    <line x1="200" y1="462" x2="200" y2="586" stroke="#4c1d95" stroke-width="1.5" marker-end="url(#arr)" />
+                    <text x="278" y="457" text-anchor="middle" font-size="9" fill="#4b5563">Admin</text>
+
+                    <!-- Branch right → Employee -->
+                    <line x1="538" y1="462" x2="700" y2="462" stroke="#4c1d95" stroke-width="1.5" />
+                    <line x1="700" y1="462" x2="700" y2="586" stroke="#4c1d95" stroke-width="1.5" marker-end="url(#arr-g)" />
+                    <text x="622" y="457" text-anchor="middle" font-size="9" fill="#4b5563">Employee</text>
+
+                    <!-- ═══════════════════════════════════════ -->
+                    <!--  ADMIN FLOW (left column, cx=200)      -->
+                    <!-- ═══════════════════════════════════════ -->
+
+                    <!-- Admin Dashboard -->
+                    <rect x="95" y="586" width="210" height="64" rx="9" fill="#1a0030" stroke="#7c3aed" stroke-width="1.5" />
+                    <rect x="95" y="586" width="210" height="64" rx="9" fill="#7c3aed" opacity="0.10" />
+                    <text x="200" y="612" text-anchor="middle" font-size="12" font-weight="600" fill="#ddd6fe">🏠 Admin Dashboard</text>
+                    <text x="200" y="629" text-anchor="middle" font-size="9"  fill="#a78bfa">Tasks · Sales · Employees · Analytics</text>
+                    <line x1="200" y1="650" x2="200" y2="672" stroke="#4c1d95" stroke-width="1.5" marker-end="url(#arr)" />
+
+                    <!-- Create Task -->
+                    <rect x="95" y="672" width="210" height="64" rx="9" fill="#1a0030" stroke="#7c3aed" stroke-width="1.5" />
+                    <rect x="95" y="672" width="210" height="64" rx="9" fill="#7c3aed" opacity="0.10" />
+                    <text x="200" y="698" text-anchor="middle" font-size="12" font-weight="600" fill="#ddd6fe">➕ Create Task</text>
+                    <text x="200" y="715" text-anchor="middle" font-size="9"  fill="#a78bfa">Title · Description · Due date · Priority</text>
+                    <line x1="200" y1="736" x2="200" y2="758" stroke="#4c1d95" stroke-width="1.5" marker-end="url(#arr)" />
+
+                    <!-- Assign Employee -->
+                    <rect x="95" y="758" width="210" height="64" rx="9" fill="#1a0030" stroke="#7c3aed" stroke-width="1.5" />
+                    <rect x="95" y="758" width="210" height="64" rx="9" fill="#7c3aed" opacity="0.10" />
+                    <text x="200" y="784" text-anchor="middle" font-size="12" font-weight="600" fill="#ddd6fe">👤 Assign Employee</text>
+                    <text x="200" y="801" text-anchor="middle" font-size="9"  fill="#a78bfa">Select user · EF Core · SQL save</text>
+                    <line x1="200" y1="822" x2="200" y2="844" stroke="#4c1d95" stroke-width="1.5" marker-end="url(#arr)" />
+
+                    <!-- Review Tasks -->
+                    <rect x="95" y="844" width="210" height="64" rx="9" fill="#1a0030" stroke="#7c3aed" stroke-width="1.5" />
+                    <rect x="95" y="844" width="210" height="64" rx="9" fill="#7c3aed" opacity="0.10" />
+                    <text x="200" y="870" text-anchor="middle" font-size="12" font-weight="600" fill="#ddd6fe">🔍 Review Tasks</text>
+                    <text x="200" y="887" text-anchor="middle" font-size="9"  fill="#a78bfa">Read feedback · see completed work</text>
+                    <line x1="200" y1="908" x2="200" y2="930" stroke="#4c1d95" stroke-width="1.5" marker-end="url(#arr)" />
+
+                    <!-- Admin Feedback -->
+                    <rect x="95" y="930" width="210" height="64" rx="9" fill="#1a0030" stroke="#7c3aed" stroke-width="1.5" />
+                    <rect x="95" y="930" width="210" height="64" rx="9" fill="#7c3aed" opacity="0.10" />
+                    <text x="200" y="956" text-anchor="middle" font-size="12" font-weight="600" fill="#ddd6fe">💬 Admin Feedback</text>
+                    <text x="200" y="973" text-anchor="middle" font-size="9"  fill="#a78bfa">Notes via Edit Task · optional</text>
+                    <line x1="200" y1="994" x2="200" y2="1016" stroke="#4c1d95" stroke-width="1.5" marker-end="url(#arr)" />
+
+                    <!-- Log Sales / Meetings -->
+                    <rect x="95" y="1016" width="210" height="64" rx="9" fill="#1a0030" stroke="#7c3aed" stroke-width="1.5" />
+                    <rect x="95" y="1016" width="210" height="64" rx="9" fill="#7c3aed" opacity="0.10" />
+                    <text x="200" y="1042" text-anchor="middle" font-size="12" font-weight="600" fill="#ddd6fe">💹 Log Sales &amp; Meetings</text>
+                    <text x="200" y="1059" text-anchor="middle" font-size="9"  fill="#a78bfa">Sales records · Scheduler · Reports</text>
+
+                    <!-- ═══════════════════════════════════════ -->
+                    <!--  EMPLOYEE FLOW (right column, cx=700)  -->
+                    <!-- ═══════════════════════════════════════ -->
+
+                    <!-- Employee Dashboard -->
+                    <rect x="595" y="586" width="210" height="64" rx="9" fill="#001a10" stroke="#10b981" stroke-width="1.5" />
+                    <rect x="595" y="586" width="210" height="64" rx="9" fill="#10b981" opacity="0.10" />
+                    <text x="700" y="612" text-anchor="middle" font-size="12" font-weight="600" fill="#a7f3d0">🧑‍💼 Employee Dashboard</text>
+                    <text x="700" y="629" text-anchor="middle" font-size="9"  fill="#34d399">My Tasks · Schedule · Profile</text>
+                    <line x1="700" y1="650" x2="700" y2="672" stroke="#059669" stroke-width="1.5" marker-end="url(#arr-g)" />
+
+                    <!-- View My Tasks -->
+                    <rect x="595" y="672" width="210" height="64" rx="9" fill="#001a10" stroke="#10b981" stroke-width="1.5" />
+                    <rect x="595" y="672" width="210" height="64" rx="9" fill="#10b981" opacity="0.10" />
+                    <text x="700" y="698" text-anchor="middle" font-size="12" font-weight="600" fill="#a7f3d0">👁 View My Tasks</text>
+                    <text x="700" y="715" text-anchor="middle" font-size="9"  fill="#34d399">Pending list · due dates · details</text>
+                    <line x1="700" y1="736" x2="700" y2="758" stroke="#059669" stroke-width="1.5" marker-end="url(#arr-g)" />
+
+                    <!-- Start Task -->
+                    <rect x="595" y="758" width="210" height="64" rx="9" fill="#001a10" stroke="#10b981" stroke-width="1.5" />
+                    <rect x="595" y="758" width="210" height="64" rx="9" fill="#10b981" opacity="0.10" />
+                    <text x="700" y="784" text-anchor="middle" font-size="12" font-weight="600" fill="#a7f3d0">▶ Start Task</text>
+                    <text x="700" y="801" text-anchor="middle" font-size="9"  fill="#34d399">Status → In Progress · timestamp set</text>
+                    <line x1="700" y1="822" x2="700" y2="844" stroke="#059669" stroke-width="1.5" marker-end="url(#arr-g)" />
+
+                    <!-- Add Feedback -->
+                    <rect x="595" y="844" width="210" height="64" rx="9" fill="#001a10" stroke="#10b981" stroke-width="1.5" />
+                    <rect x="595" y="844" width="210" height="64" rx="9" fill="#10b981" opacity="0.10" />
+                    <text x="700" y="870" text-anchor="middle" font-size="12" font-weight="600" fill="#a7f3d0">✍ Add Feedback</text>
+                    <text x="700" y="887" text-anchor="middle" font-size="9"  fill="#34d399">Progress notes · issues encountered</text>
+                    <line x1="700" y1="908" x2="700" y2="930" stroke="#059669" stroke-width="1.5" marker-end="url(#arr-g)" />
+
+                    <!-- Mark Completed -->
+                    <rect x="595" y="930" width="210" height="64" rx="9" fill="#001a10" stroke="#10b981" stroke-width="1.5" />
+                    <rect x="595" y="930" width="210" height="64" rx="9" fill="#10b981" opacity="0.10" />
+                    <text x="700" y="956" text-anchor="middle" font-size="12" font-weight="600" fill="#a7f3d0">✅ Mark Completed</text>
+                    <text x="700" y="973" text-anchor="middle" font-size="9"  fill="#34d399">Status → Completed · feedback submitted</text>
+
+                    <!-- ═══════════════════════════════════════ -->
+                    <!--  STATUS NODES (center column)          -->
+                    <!-- ═══════════════════════════════════════ -->
+
+                    <!-- Status: Pending -->
+                    <!-- line from admin right (305) and employee left (595) to status box -->
+                    <line x1="305" y1="790" x2="355" y2="790" stroke="#d97706" stroke-width="1.2" stroke-dasharray="4,3" marker-end="url(#arr-a)" />
+                    <line x1="595" y1="790" x2="545" y2="790" stroke="#d97706" stroke-width="1.2" stroke-dasharray="4,3" marker-end="url(#arr-a)" />
+                    <rect x="355" y="770" width="190" height="46" rx="7" fill="#1a0a00" stroke="#f59e0b" stroke-width="1.2" />
+                    <text x="450" y="789" text-anchor="middle" font-size="10" font-weight="600" fill="#fbbf24">⏳ Status: Pending</text>
+                    <text x="450" y="805" text-anchor="middle" font-size="9"  fill="#d97706">Task assigned · SQL Server updated</text>
+
+                    <!-- Status: In Progress -->
+                    <line x1="305" y1="876" x2="355" y2="876" stroke="#3b82f6" stroke-width="1.2" stroke-dasharray="4,3" marker-end="url(#arr-b)" />
+                    <line x1="595" y1="876" x2="545" y2="876" stroke="#3b82f6" stroke-width="1.2" stroke-dasharray="4,3" marker-end="url(#arr-b)" />
+                    <rect x="355" y="856" width="190" height="46" rx="7" fill="#00081a" stroke="#3b82f6" stroke-width="1.2" />
+                    <text x="450" y="875" text-anchor="middle" font-size="10" font-weight="600" fill="#93c5fd">🔄 Status: In Progress</text>
+                    <text x="450" y="891" text-anchor="middle" font-size="9"  fill="#3b82f6">Employee working · dashboard live</text>
+
+                    <!-- Status: Completed -->
+                    <line x1="305" y1="962" x2="355" y2="962" stroke="#059669" stroke-width="1.2" stroke-dasharray="4,3" marker-end="url(#arr-g)" />
+                    <line x1="595" y1="962" x2="545" y2="962" stroke="#059669" stroke-width="1.2" stroke-dasharray="4,3" marker-end="url(#arr-g)" />
+                    <rect x="355" y="942" width="190" height="46" rx="7" fill="#001a0a" stroke="#10b981" stroke-width="1.2" />
+                    <text x="450" y="961" text-anchor="middle" font-size="10" font-weight="600" fill="#6ee7b7">🏁 Status: Completed</text>
+                    <text x="450" y="977" text-anchor="middle" font-size="9"  fill="#10b981">DB updated · review → MongoDB</text>
+
+                    <!-- ═══════════════════════════════════════ -->
+                    <!--  MERGE TO ACTIVITY LOG                  -->
+                    <!-- ═══════════════════════════════════════ -->
+
+                    <!-- Admin flow converges (bottom of Log Sales = y 1080) -->
+                    <line x1="200" y1="1080" x2="200" y2="1096" stroke="#4c1d95" stroke-width="1.5" />
+                    <line x1="200" y1="1096" x2="448"  y2="1096" stroke="#4c1d95" stroke-width="1.5" />
+
+                    <!-- Employee flow converges (bottom of Mark Complete = y 994) -->
+                    <line x1="700" y1="994"  x2="700" y2="1096" stroke="#059669" stroke-width="1.5" />
+                    <line x1="700" y1="1096" x2="452"  y2="1096" stroke="#059669" stroke-width="1.5" />
+
+                    <!-- Status completed dashed trace -->
+                    <line x1="450" y1="988"  x2="450" y2="1096" stroke="#6366f1" stroke-width="1" stroke-dasharray="5,4" />
+
+                    <!-- Arrow into Activity Log -->
+                    <line x1="450" y1="1096" x2="450" y2="1108" stroke="#6366f1" stroke-width="1.5" marker-end="url(#arr)" />
+
+                    <!-- Activity Logged node -->
+                    <rect x="348" y="1108" width="204" height="66" rx="9" fill="#080820" stroke="#6366f1" stroke-width="1.5" />
+                    <rect x="348" y="1108" width="204" height="66" rx="9" fill="#6366f1" opacity="0.10" />
+                    <text x="450" y="1134" text-anchor="middle" font-size="12" font-weight="600" fill="#c7d2fe">📊 Activity Logged</text>
+                    <text x="450" y="1151" text-anchor="middle" font-size="9"  fill="#818cf8">MongoDB Atlas · Login · Actions · Reviews</text>
+
+                    <!-- Spread line to data layer -->
+                    <line x1="450" y1="1174" x2="450" y2="1192" stroke="#6366f1" stroke-width="1.5" />
+                    <line x1="155" y1="1192" x2="745" y2="1192" stroke="#4c1d95" stroke-width="1.5" />
+                    <line x1="155" y1="1192" x2="155" y2="1206" stroke="#3b82f6" stroke-width="1.5" marker-end="url(#arr)" />
+                    <line x1="450" y1="1192" x2="450" y2="1206" stroke="#059669" stroke-width="1.5" marker-end="url(#arr-g)" />
+                    <line x1="745" y1="1192" x2="745" y2="1206" stroke="#a855f7" stroke-width="1.5" marker-end="url(#arr)" />
+
+                    <!-- ═══════════════════════════════════════ -->
+                    <!--  DATA LAYER                             -->
+                    <!-- ═══════════════════════════════════════ -->
+
+                    <!-- SQL Server -->
+                    <rect x="38"  y="1206" width="234" height="82" rx="10" fill="#00081a" stroke="#3b82f6" stroke-width="1.5" />
+                    <rect x="38"  y="1206" width="234" height="82" rx="10" fill="#3b82f6" opacity="0.08" />
+                    <text x="155" y="1234" text-anchor="middle" font-size="12" font-weight="600" fill="#93c5fd">🗃️ SQL Server</text>
+                    <text x="155" y="1252" text-anchor="middle" font-size="9"  fill="#60a5fa">Users · Tasks · Sales · Meetings</text>
+                    <text x="155" y="1268" text-anchor="middle" font-size="9"  fill="#3b82f6">EF Core 8 · LINQ · Auto-Migrate</text>
+
+                    <!-- MongoDB -->
+                    <rect x="333" y="1206" width="234" height="82" rx="10" fill="#001a08" stroke="#10b981" stroke-width="1.5" />
+                    <rect x="333" y="1206" width="234" height="82" rx="10" fill="#10b981" opacity="0.08" />
+                    <text x="450" y="1234" text-anchor="middle" font-size="12" font-weight="600" fill="#6ee7b7">🍃 MongoDB Atlas</text>
+                    <text x="450" y="1252" text-anchor="middle" font-size="9"  fill="#34d399">ActivityLogs · TaskReviews · Feedback</text>
+                    <text x="450" y="1268" text-anchor="middle" font-size="9"  fill="#10b981">Aggregation pipelines · Document store</text>
+
+                    <!-- Analytics -->
+                    <rect x="628" y="1206" width="234" height="82" rx="10" fill="#1a0020" stroke="#a855f7" stroke-width="1.5" />
+                    <rect x="628" y="1206" width="234" height="82" rx="10" fill="#a855f7" opacity="0.08" />
+                    <text x="745" y="1234" text-anchor="middle" font-size="12" font-weight="600" fill="#d8b4fe">📈 Analytics</text>
+                    <text x="745" y="1252" text-anchor="middle" font-size="9"  fill="#c084fc">Syncfusion Charts · Sales trends</text>
+                    <text x="745" y="1268" text-anchor="middle" font-size="9"  fill="#a855f7">Employee KPIs · Activity reports</text>
+
+                    <!-- Converge to end oval -->
+                    <line x1="155" y1="1288" x2="155" y2="1318" stroke="#3b82f6" stroke-width="1.5" />
+                    <line x1="450" y1="1288" x2="450" y2="1318" stroke="#10b981" stroke-width="1.5" />
+                    <line x1="745" y1="1288" x2="745" y2="1318" stroke="#a855f7" stroke-width="1.5" />
+                    <line x1="155" y1="1318" x2="745" y2="1318" stroke="#4c1d95" stroke-width="1.5" />
+                    <line x1="450" y1="1318" x2="450" y2="1336" stroke="#4c1d95" stroke-width="1.5" marker-end="url(#arr)" />
+
+                    <!-- ═══════════════════════════════════════ -->
+                    <!--  END — All Tasks Complete (oval)        -->
+                    <!-- ═══════════════════════════════════════ -->
+                    <ellipse cx="450" cy="1380" rx="174" ry="44" fill="#3b0764" opacity="0.28" filter="url(#glow)" />
+                    <ellipse cx="450" cy="1380" rx="174" ry="44" fill="#1e1040" stroke="#a78bfa" stroke-width="1.5" />
+                    <text x="450" y="1375" text-anchor="middle" font-size="13" font-weight="600" fill="#e9d5ff">🎉 All Tasks Complete</text>
+                    <text x="450" y="1393" text-anchor="middle" font-size="9"  fill="#a78bfa">Cycle finished · Reports available · Loop restarts</text>
+
+                    <!-- ═══════════════════════════════════════ -->
+                    <!--  LOOP BACK ARROW (left edge)           -->
+                    <!-- ═══════════════════════════════════════ -->
+                    <line x1="276" y1="1380" x2="28"  y2="1380" stroke="#7c3aed" stroke-width="1.5" stroke-dasharray="6,3" />
+                    <line x1="28"  y1="1380" x2="28"  y2="117"  stroke="#7c3aed" stroke-width="1.5" stroke-dasharray="6,3" />
+                    <line x1="28"  y1="117"  x2="292" y2="117"  stroke="#7c3aed" stroke-width="1.5" stroke-dasharray="6,3" marker-end="url(#arr)" />
+                    <!-- Rotated label on loop line -->
+                    <text font-size="9" fill="#7c3aed" font-weight="600"
+                          transform="rotate(-90 20 750) translate(0 0)">
+                        <tspan x="20" y="750">↻ new cycle</tspan>
+                    </text>
+
+                </svg>
+            </div>
+
+            <!-- Status reference strip -->
+            <div class="status-strip">
+                <div class="status-badge" style="background:#1a0a00;border-color:#f59e0b">
+                    <span class="badge-label" style="background:#f59e0b22;color:#fbbf24;border:1px solid #f59e0b">⏳ Pending</span>
+                    <p>Assigned but not yet started. Visible in employee My Tasks list.</p>
+                </div>
+                <div class="status-badge" style="background:#00081a;border-color:#3b82f6">
+                    <span class="badge-label" style="background:#3b82f622;color:#93c5fd;border:1px solid #3b82f6">🔄 In Progress</span>
+                    <p>Employee actively working. Live status on admin dashboard.</p>
+                </div>
+                <div class="status-badge" style="background:#001a0a;border-color:#10b981">
+                    <span class="badge-label" style="background:#10b98122;color:#6ee7b7;border:1px solid #10b981">✅ Completed</span>
+                    <p>Done. Feedback submitted. Review stored in MongoDB Atlas.</p>
+                </div>
+            </div>
+        }
+
+        <!-- ═══════════════════════════════════════════════ -->
+        <!--  TAB 2 — Project Architecture                  -->
+        <!-- ═══════════════════════════════════════════════ -->
+        @if (activeTab == 1)
+        {
+            <div class="svg-scroll">
+                <svg viewBox="0 0 900 790"
+                     xmlns="http://www.w3.org/2000/svg"
+                     style="width:100%;max-width:900px;min-width:600px;font-family:'Segoe UI',sans-serif">
+
+                    <defs>
+                        <marker id="arr2" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
+                            <polygon points="0 0,8 3,0 6" fill="#5b21b6" />
+                        </marker>
+                        <filter id="glow2" x="-25%" y="-25%" width="150%" height="150%">
+                            <feGaussianBlur stdDeviation="4" result="b" />
+                            <feComposite in="SourceGraphic" in2="b" operator="over" />
+                        </filter>
+                    </defs>
+
+                    <!-- Background -->
+                    <rect width="900" height="790" fill="#080818" />
+
+                    <!-- Title -->
+                    <text x="450" y="40" text-anchor="middle" font-size="18" font-weight="700" fill="#c4b5fd">System Architecture</text>
+
+                    <!-- ── CLIENT LAYER ── -->
+                    <rect x="18" y="58"  width="864" height="150" rx="12" fill="#0d0028" stroke="#7c3aed" stroke-width="1.5" />
+                    <text x="36" y="80"  font-size="9" font-weight="700" letter-spacing="1" fill="#5b21b6">CLIENT LAYER — Browser</text>
+
+                    <rect x="32"  y="92" width="205" height="100" rx="8" fill="#1e1040" stroke="#7c3aed" stroke-width="1.2" />
+                    <text x="134" y="118" text-anchor="middle" font-size="11" font-weight="600" fill="#e9d5ff">⚡ Blazor Server</text>
+                    <text x="134" y="135" text-anchor="middle" font-size="9"  fill="#a78bfa">.NET 8 · InteractiveServer</text>
+                    <text x="134" y="150" text-anchor="middle" font-size="9"  fill="#7c6faa">Razor Components · SignalR</text>
+                    <text x="134" y="165" text-anchor="middle" font-size="9"  fill="#7c6faa">localhost:7168</text>
+
+                    <rect x="252" y="92" width="195" height="100" rx="8" fill="#150a30" stroke="#6366f1" stroke-width="1.2" />
+                    <text x="349" y="118" text-anchor="middle" font-size="11" font-weight="600" fill="#c7d2fe">🎨 Syncfusion UI</text>
+                    <text x="349" y="135" text-anchor="middle" font-size="9"  fill="#818cf8">Grid · Charts · Schedule</text>
+                    <text x="349" y="150" text-anchor="middle" font-size="9"  fill="#6b7280">Tabs · Dialogs · Diagram</text>
+                    <text x="349" y="165" text-anchor="middle" font-size="9"  fill="#6b7280">v32.2.9</text>
+
+                    <rect x="462" y="92" width="195" height="100" rx="8" fill="#0a1020" stroke="#0284c7" stroke-width="1.2" />
+                    <text x="559" y="118" text-anchor="middle" font-size="11" font-weight="600" fill="#bae6fd">🔐 Auth State</text>
+                    <text x="559" y="135" text-anchor="middle" font-size="9"  fill="#38bdf8">ProtectedSessionStorage</text>
+                    <text x="559" y="150" text-anchor="middle" font-size="9"  fill="#6b7280">Role: Admin | Employee</text>
+                    <text x="559" y="165" text-anchor="middle" font-size="9"  fill="#6b7280">X-User-Role Header</text>
+
+                    <rect x="672" y="92" width="192" height="100" rx="8" fill="#1a0a30" stroke="#a855f7" stroke-width="1.2" />
+                    <text x="768" y="118" text-anchor="middle" font-size="11" font-weight="600" fill="#d8b4fe">🎨 Bootstrap 5</text>
+                    <text x="768" y="135" text-anchor="middle" font-size="9"  fill="#c084fc">Responsive layout</text>
+                    <text x="768" y="150" text-anchor="middle" font-size="9"  fill="#6b7280">Custom dark theme</text>
+                    <text x="768" y="165" text-anchor="middle" font-size="9"  fill="#6b7280">Utility classes</text>
+
+                    <!-- Arrow client → API -->
+                    <line x1="450" y1="208" x2="450" y2="236" stroke="#5b21b6" stroke-width="1.5" stroke-dasharray="5,3" marker-end="url(#arr2)" />
+                    <text x="462" y="228" font-size="9" fill="#4c1d95">HTTP/JSON · SignalR</text>
+
+                    <!-- ── API LAYER ── -->
+                    <rect x="18" y="236" width="864" height="168" rx="12" fill="#001408" stroke="#10b981" stroke-width="1.5" />
+                    <text x="36" y="258" font-size="9" font-weight="700" letter-spacing="1" fill="#065f46">API LAYER — ASP.NET Core 8</text>
+
+                    <rect x="32"  y="268" width="128" height="122" rx="8" fill="#001a10" stroke="#10b981" stroke-width="1.2" />
+                    <text x="96"  y="292" text-anchor="middle" font-size="10" font-weight="600" fill="#a7f3d0">Controllers</text>
+                    <text x="96"  y="308" text-anchor="middle" font-size="8"  fill="#34d399">Auth · Tasks</text>
+                    <text x="96"  y="321" text-anchor="middle" font-size="8"  fill="#34d399">Sales · Meetings</text>
+                    <text x="96"  y="334" text-anchor="middle" font-size="8"  fill="#34d399">Employees</text>
+                    <text x="96"  y="347" text-anchor="middle" font-size="8"  fill="#34d399">Reviews · Logs</text>
+                    <text x="96"  y="373" text-anchor="middle" font-size="8"  fill="#059669">localhost:7xxx</text>
+
+                    <rect x="174" y="268" width="128" height="122" rx="8" fill="#001a10" stroke="#059669" stroke-width="1.2" />
+                    <text x="238" y="292" text-anchor="middle" font-size="10" font-weight="600" fill="#a7f3d0">Services</text>
+                    <text x="238" y="308" text-anchor="middle" font-size="8"  fill="#34d399">AuthService</text>
+                    <text x="238" y="321" text-anchor="middle" font-size="8"  fill="#34d399">MongoDbService</text>
+                    <text x="238" y="334" text-anchor="middle" font-size="8"  fill="#34d399">BCrypt Hashing</text>
+                    <text x="238" y="347" text-anchor="middle" font-size="8"  fill="#6b7280">Business logic</text>
+
+                    <rect x="316" y="268" width="128" height="122" rx="8" fill="#001a10" stroke="#0284c7" stroke-width="1.2" />
+                    <text x="380" y="292" text-anchor="middle" font-size="10" font-weight="600" fill="#a7f3d0">Models / DTOs</text>
+                    <text x="380" y="308" text-anchor="middle" font-size="8"  fill="#34d399">AppUser · TaskItem</text>
+                    <text x="380" y="321" text-anchor="middle" font-size="8"  fill="#34d399">SaleRecord</text>
+                    <text x="380" y="334" text-anchor="middle" font-size="8"  fill="#34d399">Meeting · Review</text>
+                    <text x="380" y="347" text-anchor="middle" font-size="8"  fill="#34d399">ActivityLog</text>
+
+                    <rect x="458" y="268" width="128" height="122" rx="8" fill="#001a10" stroke="#d97706" stroke-width="1.2" />
+                    <text x="522" y="292" text-anchor="middle" font-size="10" font-weight="600" fill="#fde68a">EF Core 8</text>
+                    <text x="522" y="308" text-anchor="middle" font-size="8"  fill="#fcd34d">AppDbContext</text>
+                    <text x="522" y="321" text-anchor="middle" font-size="8"  fill="#fcd34d">Migrations</text>
+                    <text x="522" y="334" text-anchor="middle" font-size="8"  fill="#fcd34d">LINQ Queries</text>
+                    <text x="522" y="347" text-anchor="middle" font-size="8"  fill="#d97706">Auto-Migrate</text>
+
+                    <rect x="600" y="268" width="128" height="122" rx="8" fill="#001a10" stroke="#a855f7" stroke-width="1.2" />
+                    <text x="664" y="292" text-anchor="middle" font-size="10" font-weight="600" fill="#d8b4fe">Middleware</text>
+                    <text x="664" y="308" text-anchor="middle" font-size="8"  fill="#c084fc">RoleMiddleware</text>
+                    <text x="664" y="321" text-anchor="middle" font-size="8"  fill="#c084fc">CORS Policy</text>
+                    <text x="664" y="334" text-anchor="middle" font-size="8"  fill="#c084fc">X-User-Role</text>
+                    <text x="664" y="347" text-anchor="middle" font-size="8"  fill="#6b7280">Swagger / Dev</text>
+
+                    <rect x="742" y="268" width="122" height="122" rx="8" fill="#001a10" stroke="#22c55e" stroke-width="1.2" />
+                    <text x="803" y="292" text-anchor="middle" font-size="10" font-weight="600" fill="#bbf7d0">Swagger</text>
+                    <text x="803" y="308" text-anchor="middle" font-size="8"  fill="#86efac">API Docs</text>
+                    <text x="803" y="321" text-anchor="middle" font-size="8"  fill="#86efac">Dev testing</text>
+                    <text x="803" y="334" text-anchor="middle" font-size="8"  fill="#6b7280">OpenAPI spec</text>
+
+                    <!-- Arrows API → Data -->
+                    <line x1="238" y1="390" x2="238" y2="420" stroke="#059669" stroke-width="1.5" stroke-dasharray="5,3" marker-end="url(#arr2)" />
+                    <text x="248" y="411" font-size="9" fill="#059669">NoSQL</text>
+                    <line x1="522" y1="390" x2="522" y2="420" stroke="#d97706" stroke-width="1.5" stroke-dasharray="5,3" marker-end="url(#arr2)" />
+                    <text x="532" y="411" font-size="9" fill="#d97706">SQL</text>
+
+                    <!-- ── DATA LAYER ── -->
+                    <rect x="18" y="420" width="864" height="206" rx="12" fill="#000a18" stroke="#3b82f6" stroke-width="1.5" />
+                    <text x="36" y="442" font-size="9" font-weight="700" letter-spacing="1" fill="#1e40af">DATA LAYER</text>
+
+                    <rect x="32"  y="454" width="322" height="150" rx="10" fill="#00081a" stroke="#3b82f6" stroke-width="1.5" />
+                    <text x="193" y="480" text-anchor="middle" font-size="12" font-weight="600" fill="#93c5fd">🗃️ SQL Server</text>
+                    <text x="193" y="498" text-anchor="middle" font-size="9"  fill="#60a5fa">Relational · EF Core 8 Migrations</text>
+                    <rect x="46"  y="508" width="90" height="80" rx="6" fill="#ffffff08" />
+                    <text x="91"  y="532" text-anchor="middle" font-size="9"  font-weight="600" fill="#93c5fd">Users</text>
+                    <text x="91"  y="548" text-anchor="middle" font-size="8"  fill="#60a5fa">Admin · Employee</text>
+                    <rect x="148" y="508" width="90" height="80" rx="6" fill="#ffffff08" />
+                    <text x="193" y="532" text-anchor="middle" font-size="9"  font-weight="600" fill="#93c5fd">Tasks</text>
+                    <text x="193" y="548" text-anchor="middle" font-size="8"  fill="#60a5fa">Status · Feedback</text>
+                    <rect x="250" y="508" width="90" height="80" rx="6" fill="#ffffff08" />
+                    <text x="295" y="532" text-anchor="middle" font-size="9"  font-weight="600" fill="#93c5fd">Sales · Meetings</text>
+                    <text x="295" y="548" text-anchor="middle" font-size="8"  fill="#60a5fa">Categories</text>
+
+                    <rect x="368" y="454" width="280" height="150" rx="10" fill="#001a08" stroke="#10b981" stroke-width="1.5" />
+                    <text x="508" y="480" text-anchor="middle" font-size="12" font-weight="600" fill="#6ee7b7">🍃 MongoDB Atlas</text>
+                    <text x="508" y="498" text-anchor="middle" font-size="9"  fill="#34d399">Document Store · NoSQL</text>
+                    <rect x="382" y="508" width="118" height="80" rx="6" fill="#ffffff08" />
+                    <text x="441" y="532" text-anchor="middle" font-size="9"  font-weight="600" fill="#6ee7b7">TaskReviews</text>
+                    <text x="441" y="548" text-anchor="middle" font-size="8"  fill="#34d399">Rating · Text</text>
+                    <rect x="514" y="508" width="120" height="80" rx="6" fill="#ffffff08" />
+                    <text x="574" y="532" text-anchor="middle" font-size="9"  font-weight="600" fill="#6ee7b7">ActivityLogs</text>
+                    <text x="574" y="548" text-anchor="middle" font-size="8"  fill="#34d399">Login · Actions</text>
+
+                    <rect x="662" y="454" width="202" height="150" rx="10" fill="#1a0030" stroke="#a855f7" stroke-width="1.5" />
+                    <text x="763" y="480" text-anchor="middle" font-size="11" font-weight="600" fill="#d8b4fe">🚀 Hosting</text>
+                    <text x="763" y="500" text-anchor="middle" font-size="9"  fill="#c084fc">API: localhost:7xxx</text>
+                    <text x="763" y="518" text-anchor="middle" font-size="9"  fill="#c084fc">Blazor: localhost:7168</text>
+                    <text x="763" y="536" text-anchor="middle" font-size="9"  fill="#6b7280">HTTPS · CORS enabled</text>
+                    <text x="763" y="554" text-anchor="middle" font-size="9"  fill="#6b7280">Auto-Migrate on start</text>
+                    <text x="763" y="572" text-anchor="middle" font-size="9"  fill="#6b7280">Azure App Service</text>
+
+                    <!-- ── TECH STACK ── -->
+                    @* TECH STACK FOOTER *@
+                    <rect x="20" y="635" width="920" height="125" rx="14" fill="#1e3a5f" filter="url(#sh2)" />
+                    <text x="480" y="660" text-anchor="middle" font-size="13" font-weight="700" fill="white">🛠️ Technology Stack</text>
+
+                    @{
+                        // Define the data array clearly
+                        var stackItems = new[] {
+                        (".NET 8","#4285f4"), ("Blazor Server","#6c5ce7"), ("ASP.NET Core","#28a745"),
+                        ("EF Core 8","#fd7e14"), ("SQL Server","#cc2900"), ("MongoDB","#13aa52"),
+                        ("Syncfusion 32","#0097a7"), ("Bootstrap 5","#7952b3"), ("BCrypt","#e91e63"),
+                        ("SignalR","#ff9800"), ("Swagger","#85c720"), ("C# 12","#239120")
+                        };
+
+                        // Initialize positions
+                        int currentX = 40;
+                        int currentY = 690;
+
+                        foreach (var item in stackItems)
+                        {
+                            // Deconstruct the tuple manually to avoid inference errors (CS8130)
+                            string name = item.Item1;
+                            string color = item.Item2;
+
+                            int badgeWidth = name.Length * 7 + 24;
+
+                            <rect x="@currentX" y="@currentY" width="@badgeWidth" height="26" rx="13" fill="@color" />
+                            <g>
+                                <text x="@(currentX + badgeWidth / 2)" y="@(currentY + 17)" text-anchor="middle" font-size="10" font-weight="600" fill="white">@name</text>
+                            </g>
+
+                            currentX += badgeWidth + 12;
+
+                            // Wrap to next line if it exceeds the SVG width
+                            if (currentX > 860)
+                            {
+                                currentX = 40;
+                                currentY += 34;
+                            }
+                        }
+                    }
+
+                </svg>
+            </div>
+        }
+
+    </div>
+}
+
+@code {
+    private bool isLoaded  = false;
+    private int  activeTab = 0;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await Task.Delay(400);
+        isLoaded = true;
+    }
+}

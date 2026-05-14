@@ -1,0 +1,69 @@
+﻿@* Components/Charts/EmployeePerformanceChart.razor
+   Fix: Removed ChartCornerRadius entirely (eliminates BL0005)
+   Fix: Removed ChartAxisLabelRotation (invalid component) *@
+
+@if (_chartData.Any())
+{
+    <SfChart Title="Employee Sales Performance"
+             Background="transparent"
+             Height="320px">
+
+        <ChartArea>
+            <ChartAreaBorder Width="0" />
+        </ChartArea>
+
+        <ChartPrimaryXAxis ValueType="Syncfusion.Blazor.Charts.ValueType.Category"
+                           EdgeLabelPlacement="EdgeLabelPlacement.Shift"
+                           LabelRotation="-15"
+                           Interval="1">
+            <ChartAxisMajorGridLines Width="0" />
+            <ChartAxisLabelStyle Color="#94a3b8" Size="11px" />
+        </ChartPrimaryXAxis>
+
+        <ChartPrimaryYAxis LabelFormat="&#8377;{value}"
+                           EdgeLabelPlacement="EdgeLabelPlacement.Shift">
+            <ChartAxisMajorGridLines Color="#f1f5f9" Width="1" />
+            <ChartAxisLabelStyle Color="#94a3b8" Size="11px" />
+            <ChartAxisLineStyle Width="0" />
+        </ChartPrimaryYAxis>
+
+        <ChartTooltipSettings Enable="true" />
+
+        <ChartLegendSettings Visible="true"
+                             Position="LegendPosition.Bottom" />
+
+        <ChartSeriesCollection>
+            <ChartSeries DataSource="@_chartData"
+                         XName="EmployeeName"
+                         YName="TotalRevenue"
+                         Name="Revenue"
+                         Type="ChartSeriesType.Column"
+                         ColumnSpacing="0.2"
+                         Fill="#4f46e5"
+                         Opacity="0.9">
+            </ChartSeries>
+        </ChartSeriesCollection>
+
+    </SfChart>
+}
+else
+{
+    <EmptyState Icon="bi-people"
+                Title="No Performance Data"
+                Message="Employee performance data is not available." />
+}
+
+@code {
+    [Parameter]
+    public List<EmployeePerformance> Data { get; set; } = new();
+
+    private List<EmployeePerformance> _chartData = new();
+
+    protected override void OnParametersSet()
+    {
+        _chartData = Data
+            .OrderByDescending(e => e.TotalRevenue)
+            .Take(8)
+            .ToList();
+    }
+}

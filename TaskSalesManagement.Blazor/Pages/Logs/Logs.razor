@@ -1,0 +1,822 @@
+﻿@page "/logs"
+@attribute [Authorize(Roles = "Admin")]
+@inject HttpService HttpService
+@inject AppState AppStateService
+
+<PageTitle>Activity Logs</PageTitle>
+
+<PageHeader Title="Activity Logs"
+            Subtitle="Monitor all system activity and errors"
+            Icon="bi-journal-text" />
+
+@* ── ALERTS ── *@
+@if (!string.IsNullOrEmpty(_alertMessage))
+{
+    <AlertMessage Message="@_alertMessage"
+                  Type="@_alertType"
+                  AutoDismissSeconds="4"
+                  OnDismiss="ClearAlert" />
+}
+
+@* ── TABS ── *@
+<div class="card mb-3">
+    <div class="card-body py-2 px-4">
+        <ul class="nav nav-tabs border-0">
+            <li class="nav-item">
+                <button class="nav-link
+                               @(_activeTab == "activity" ? "active" : "")"
+                        @onclick='() => SwitchTab("activity")'>
+                    <i class="bi bi-activity me-1"></i>
+                    Activity Logs
+                    @if (_activityTotal > 0)
+                    {
+                        <span class="badge bg-primary rounded-pill ms-1"
+                              style="font-size:10px;">
+                            @_activityTotal
+                        </span>
+                    }
+                </button>
+            </li>
+            <li class="nav-item">
+                <button class="nav-link
+                               @(_activeTab == "errors" ? "active" : "")"
+                        @onclick='() => SwitchTab("errors")'>
+                    <i class="bi bi-exclamation-triangle me-1"></i>
+                    Error Logs
+                    @if (_unresolvedErrors > 0)
+                    {
+                        <span class="badge bg-danger rounded-pill ms-1"
+                              style="font-size:10px;">
+                            @_unresolvedErrors
+                        </span>
+                    }
+                </button>
+            </li>
+        </ul>
+    </div>
+</div>
+
+@* ── FILTERS ── *@
+<div class="card mb-3">
+    <div class="card-body py-3 px-4">
+        <div class="row g-2 align-items-center">
+
+            @if (_activeTab == "activity")
+            {
+                <div class="col-12 col-md-3">
+                    <select class="form-select form-select-sm"
+                            @onchange="OnModuleFilterChanged">
+                        <option value="">All Modules</option>
+                        @foreach (var m in _modules)
+                        {
+                            <option value="@m">@m</option>
+                        }
+                    </select>
+                </div>
+                <div class="col-12 col-md-3">
+                    <select class="form-select form-select-sm"
+                            @onchange="OnActionFilterChanged">
+                        <option value="">All Actions</option>
+                        @foreach (var a in _actions)
+                        {
+                            <option value="@a">@a</option>
+                        }
+                    </select>
+                </div>
+            }
+
+            @if (_activeTab == "errors")
+            {
+                <div class="col-12 col-md-3">
+                    <select class="form-select form-select-sm"
+                            @onchange="OnSeverityFilterChanged">
+                        <option value="">All Severity</option>
+                        <option value="Critical">Critical</option>
+                        <option value="Error">Error</option>
+                        <option value="Warning">Warning</option>
+                    </select>
+                </div>
+                <div class="col-12 col-md-3">
+                    <select class="form-select form-select-sm"
+                            @onchange="OnResolvedFilterChanged">
+                        <option value="">All Status</option>
+                        <option value="false">Unresolved</option>
+                        <option value="true">Resolved</option>
+                    </select>
+                </div>
+            }
+
+            <div class="col-6 col-md-2">
+                <input type="date"
+                       class="form-control form-control-sm"
+                       @bind="_fromDate" />
+            </div>
+            <div class="col-6 col-md-2">
+                <input type="date"
+                       class="form-control form-control-sm"
+                       @bind="_toDate" />
+            </div>
+
+            <div class="col-12 col-md-2 d-flex gap-2">
+                <button class="btn btn-sm btn-primary w-100"
+                        @onclick="ApplyFilters">
+                    <i class="bi bi-funnel me-1"></i>Filter
+                </button>
+                <button class="btn btn-sm btn-outline-secondary"
+                        @onclick="ResetFilters">
+                    <i class="bi bi-x-circle"></i>
+                </button>
+            </div>
+
+        </div>
+    </div>
+</div>
+
+@* ── CONTENT ── *@
+@if (_isLoading)
+{
+    <LoadingSpinner Message="Loading logs..." />
+}
+else
+{
+    @* ── ACTIVITY LOGS TAB ── *@
+    @if (_activeTab == "activity")
+    {
+        <DataCard Title="Activity Logs"
+                  Icon="bi-activity"
+                  Badge="@_activityTotal.ToString()">
+            <Body>
+                @if (!_activityLogs.Any())
+                {
+                    <EmptyState Icon="bi-journal"
+                                Title="No Activity Logs"
+                                Message="No activity logs match your filters." />
+                }
+                else
+                {
+                    <div class="table-responsive">
+                        <table class="table table-hover align-middle mb-0">
+                            <thead class="table-light">
+                                <tr>
+                                    <th class="log-th">Time</th>
+                                    <th class="log-th">User</th>
+                                    <th class="log-th">Module</th>
+                                    <th class="log-th">Action</th>
+                                    <th class="log-th">Description</th>
+                                    <th class="log-th">Status</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var log in _activityLogs)
+                                {
+                                    <tr>
+                                        <td class="log-td text-muted"
+                                            style="font-size:11px;
+                                                                   white-space:nowrap;">
+                                            @log.Timestamp.ToRelativeTime()
+                                            <div style="font-size:10px;">
+                                                @log.Timestamp
+                                                .ToString("HH:mm:ss")
+                                            </div>
+                                        </td>
+                                        <td class="log-td">
+                                            <div class="fw-semibold"
+                                                 style="font-size:12px;">
+                                                @(log.UserName ?? "System")
+                                            </div>
+                                            @if (!string.IsNullOrEmpty(
+                                                                        log.UserRole))
+                                            {
+                                                <div class="text-muted"
+                                                     style="font-size:10px;">
+                                                    @log.UserRole
+                                                </div>
+                                            }
+                                        </td>
+                                        <td class="log-td">
+                                            <span class="badge bg-light
+                                                                         text-dark border"
+                                                  style="font-size:11px;">
+                                                @log.Module
+                                            </span>
+                                        </td>
+                                        <td class="log-td">
+                                            <span style="font-size:12px;
+                                                                         font-weight:500;">
+                                                @log.Action
+                                            </span>
+                                        </td>
+                                        <td class="log-td">
+                                            <span class="text-muted"
+                                                  style="font-size:12px;">
+                                                @log.Description.Truncate(60)
+                                            </span>
+                                        </td>
+                                        <td class="log-td">
+                                            @if (log.IsSuccess)
+                                            {
+                                                <span class="badge-status
+                                                                                 badge-completed">
+                                                    Success
+                                                </span>
+                                            }
+                                            else
+                                            {
+                                                <span class="badge-status
+                                                                                 badge-cancelled">
+                                                    Failed
+                                                </span>
+                                            }
+                                        </td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+
+                    @* Pagination *@
+                    @if (_activityPages > 1)
+                    {
+                        <div class="d-flex justify-content-between
+                                                    align-items-center px-4 py-3 border-top">
+                            <span class="text-muted" style="font-size:13px;">
+                                Page @_currentPage of @_activityPages
+                            </span>
+                            <div class="d-flex gap-2">
+                                <button class="btn btn-sm btn-outline-secondary"
+                                        disabled="@(_currentPage <= 1)"
+                                        @onclick="PreviousPage">
+                                    <i class="bi bi-chevron-left"></i>
+                                </button>
+                                <button class="btn btn-sm btn-outline-secondary"
+                                        disabled="@(_currentPage >= _activityPages)"
+                                        @onclick="NextPage">
+                                    <i class="bi bi-chevron-right"></i>
+                                </button>
+                            </div>
+                        </div>
+                    }
+                }
+            </Body>
+        </DataCard>
+    }
+
+    @* ── ERROR LOGS TAB ── *@
+    @if (_activeTab == "errors")
+    {
+        <DataCard Title="Error Logs"
+                  Icon="bi-exclamation-triangle"
+                  Badge="@_errorTotal.ToString()">
+            <Body>
+                @if (!_errorLogs.Any())
+                {
+                    <EmptyState Icon="bi-check-circle"
+                                Title="No Error Logs"
+                                Message="No errors match your current filters." />
+                }
+                else
+                {
+                    <div class="table-responsive">
+                        <table class="table table-hover align-middle mb-0">
+                            <thead class="table-light">
+                                <tr>
+                                    <th class="log-th">Time</th>
+                                    <th class="log-th">Type</th>
+                                    <th class="log-th">Message</th>
+                                    <th class="log-th">Severity</th>
+                                    <th class="log-th">Path</th>
+                                    <th class="log-th">Status</th>
+                                    <th class="log-th">Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var err in _errorLogs)
+                                {
+                                    <tr class="@(!err.IsResolved
+                                                                                         ? "table-danger-light"
+                                                                                         : "")">
+                                                                                              <td class="log-td text-muted"
+                                                                                                  style="font-size:11px;
+                                                                                                                         white-space:nowrap;">
+                                                                                                  @err.Timestamp.ToRelativeTime()
+                                                                                              </td>
+                                                                                              <td class="log-td">
+                                                                                                  <span class="fw-semibold"
+                                                                                                        style="font-size:12px;">
+                                                                                                      @err.ExceptionType
+                                                                                                      .Truncate(25)
+                                                                                                  </span>
+                                                                                              </td>
+                                                                                              <td class="log-td">
+                                                                                                  <span class="text-muted"
+                                                                                                        style="font-size:12px;">
+                                                                                                      @err.Message.Truncate(50)
+                                                                                                  </span>
+                                                                                              </td>
+                                                                                              <td class="log-td">
+                                                                                                  <span class="badge-status
+                                                                                                                        @GetSeverityClass(err.Severity)">
+                                                                                                      @err.Severity
+                                                                                                  </span>
+                                                                                              </td>
+                                                                                              <td class="log-td">
+                                                                                                  <span class="text-muted"
+                                                                                                        style="font-size:11px;">
+                                                @(err.RequestPath?.Truncate(30)
+                                                                                ?? "—")
+                            </span>
+                        </td>
+                        <td class="log-td">
+                            @if (err.IsResolved)
+                                            {
+                                                <span class="badge-status
+                                                                                 badge-completed">
+                                                    Resolved
+                                                </span>
+                                            }
+                                            else
+                                            {
+                                                <span class="badge-status
+                                                                                 badge-cancelled">
+                                                    Open
+                                                </span>
+                                            }
+                                        </td>
+                                        <td class="log-td">
+                                            @if (!err.IsResolved)
+                                            {
+                                                <ActionButton Icon="bi-check-circle"
+                                                              Text="Resolve"
+                                                              Class="btn-outline-success"
+                                                              OnClick="@(() =>
+                                                                                                                      OpenResolveModal(err))" />
+                                                        }
+                                            else
+                                            {
+                                                <span class="text-muted"
+                                                      style="font-size:12px;">
+                                                    @err.ResolvedBy
+                                                </span>
+                                            }
+                                        </td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+
+                    @* Pagination *@
+                    @if (_errorPages > 1)
+                    {
+                        <div class="d-flex justify-content-between
+                                                    align-items-center px-4 py-3 border-top">
+                            <span class="text-muted" style="font-size:13px;">
+                                Page @_currentPage of @_errorPages
+                            </span>
+                            <div class="d-flex gap-2">
+                                <button class="btn btn-sm btn-outline-secondary"
+                                        disabled="@(_currentPage <= 1)"
+                                        @onclick="PreviousPage">
+                                    <i class="bi bi-chevron-left"></i>
+                                </button>
+                                <button class="btn btn-sm btn-outline-secondary"
+                                        disabled="@(_currentPage >= _errorPages)"
+                                        @onclick="NextPage">
+                                    <i class="bi bi-chevron-right"></i>
+                                </button>
+                            </div>
+                        </div>
+                    }
+                }
+            </Body>
+        </DataCard>
+    }
+}
+
+@* ── RESOLVE MODAL ── *@
+@if (_showResolveModal && _selectedError != null)
+{
+    <div class="modal-backdrop fade show" style="z-index:1050;"></div>
+    <div class="modal fade show d-block"
+         style="z-index:1055;" tabindex="-1">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content border-0 shadow-lg rounded-4">
+
+                <div class="modal-header border-0 pb-0">
+                    <h5 class="modal-title fw-bold">
+                        <i class="bi bi-check-circle me-2 text-success"></i>
+                        Resolve Error
+                    </h5>
+                    <button type="button" class="btn-close"
+                            @onclick="CloseResolveModal">
+                    </button>
+                </div>
+
+                <div class="modal-body">
+                    <div class="p-3 bg-light rounded-3 mb-3">
+                        <div class="fw-semibold mb-1"
+                             style="font-size:12px;color:#ef4444;">
+                            @_selectedError.ExceptionType
+                        </div>
+                        <div class="text-muted"
+                             style="font-size:12px;">
+                            @_selectedError.Message.Truncate(100)
+                        </div>
+                    </div>
+
+                    <label class="form-label fw-semibold">
+                        Resolution Notes
+                        <span class="text-danger">*</span>
+                    </label>
+                    <textarea class="form-control"
+                              rows="3"
+                              placeholder="Describe how this was resolved..."
+                              @bind="_resolutionNotes">
+                        </textarea>
+                    @if (_resolveError)
+                    {
+                        <div class="text-danger small mt-1">
+                            Resolution notes cannot be empty.
+                        </div>
+                    }
+                </div>
+
+                <div class="modal-footer border-0 pt-0 gap-2">
+                    <button type="button"
+                            class="btn btn-light px-4"
+                            @onclick="CloseResolveModal">
+                        Cancel
+                    </button>
+                    <button type="button"
+                            class="btn btn-success px-4"
+                            disabled="@_isSaving"
+                            @onclick="SubmitResolveAsync">
+                        @if (_isSaving)
+                        {
+                            <span class="spinner-border
+                                                 spinner-border-sm me-2">
+                            </span>
+                        }
+                        Mark as Resolved
+                    </button>
+                </div>
+
+            </div>
+        </div>
+    </div>
+}
+
+<style>
+    .log-th {
+        font-size: 11px;
+        font-weight: 700;
+        text-transform: uppercase;
+        color: #64748b;
+        padding: 12px 16px;
+        white-space: nowrap;
+    }
+
+    .log-td {
+        padding: 10px 16px;
+    }
+
+    .table-danger-light {
+        background: #fff5f5;
+    }
+</style>
+
+@code {
+    // ── MODELS ────────────────────────────────────
+    // Local models matching backend DTO shapes
+    private class ActivityLogItem
+    {
+        public string Id { get; set; } = string.Empty;
+        public string? UserId { get; set; }
+        public string? UserName { get; set; }
+        public string? UserRole { get; set; }
+        public string Action { get; set; } = string.Empty;
+        public string Module { get; set; } = string.Empty;
+        public string Description { get; set; } = string.Empty;
+        public bool IsSuccess { get; set; }
+        public DateTime Timestamp { get; set; }
+        public string? RequestPath { get; set; }
+    }
+
+    private class ErrorLogItem
+    {
+        public string Id { get; set; } = string.Empty;
+        public string ExceptionType { get; set; } = string.Empty;
+        public string Message { get; set; } = string.Empty;
+        public string Severity { get; set; } = string.Empty;
+        public string? RequestPath { get; set; }
+        public bool IsResolved { get; set; }
+        public string? ResolvedBy { get; set; }
+        public DateTime Timestamp { get; set; }
+    }
+
+    private class PagedWrapper<T>
+    {
+        public List<T> Items { get; set; } = new();
+        public int TotalCount { get; set; }
+        public int TotalPages { get; set; }
+        public int PageNumber { get; set; }
+    }
+
+    // ── STATE ─────────────────────────────────────
+    private bool _isLoading = true;
+    private bool _isSaving = false;
+    private bool _showResolveModal = false;
+    private bool _resolveError = false;
+    private string _activeTab = "activity";
+    private string _alertMessage = string.Empty;
+    private string _alertType = "success";
+    private string _filterModule = string.Empty;
+    private string _filterAction = string.Empty;
+    private string _filterSeverity = string.Empty;
+    private string _filterResolved = string.Empty;
+    private string _resolutionNotes = string.Empty;
+    private DateTime? _fromDate = null;
+    private DateTime? _toDate = null;
+    private int _currentPage = 1;
+    private int _activityPages = 1;
+    private int _errorPages = 1;
+    private int _activityTotal = 0;
+    private int _errorTotal = 0;
+    private int _unresolvedErrors = 0;
+    private const int PageSize = 20;
+
+    private List<ActivityLogItem> _activityLogs = new();
+    private List<ErrorLogItem> _errorLogs = new();
+    private ErrorLogItem? _selectedError;
+
+    private List<string> _modules = new()
+    {
+        "Auth", "Tasks", "Employees", "Sales", "Feedback"
+    };
+
+    private List<string> _actions = new()
+    {
+        "UserLoggedIn", "UserLoggedOut", "UserRegistered",
+        "TaskCreated", "TaskUpdated", "SaleCreated",
+        "FeedbackSubmitted", "LoginFailed"
+    };
+
+    // ── LIFECYCLE ─────────────────────────────────
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadActivityLogsAsync();
+        await LoadErrorCountAsync();
+    }
+
+    // ── LOAD ACTIVITY LOGS ────────────────────────
+    private async Task LoadActivityLogsAsync()
+    {
+        _isLoading = true;
+        try
+        {
+            var url = BuildActivityUrl();
+            var result = await HttpService
+                .GetAsync<PagedWrapper<ActivityLogItem>>(url);
+
+            if (result.Success && result.Data != null)
+            {
+                _activityLogs = result.Data.Items;
+                _activityTotal = result.Data.TotalCount;
+                _activityPages = result.Data.TotalPages;
+            }
+        }
+        catch (Exception)
+        {
+            SetAlert("Failed to load activity logs.", "warning");
+        }
+        finally
+        {
+            _isLoading = false;
+        }
+    }
+
+    // ── LOAD ERROR LOGS ───────────────────────────
+    private async Task LoadErrorLogsAsync()
+    {
+        _isLoading = true;
+        try
+        {
+            var url = BuildErrorUrl();
+            var result = await HttpService
+                .GetAsync<PagedWrapper<ErrorLogItem>>(url);
+
+            if (result.Success && result.Data != null)
+            {
+                _errorLogs = result.Data.Items;
+                _errorTotal = result.Data.TotalCount;
+                _errorPages = result.Data.TotalPages;
+            }
+        }
+        catch (Exception)
+        {
+            SetAlert("Failed to load error logs.", "warning");
+        }
+        finally
+        {
+            _isLoading = false;
+        }
+    }
+
+    // ── LOAD UNRESOLVED COUNT ─────────────────────
+    private async Task LoadErrorCountAsync()
+    {
+        try
+        {
+            var result = await HttpService
+                .GetAsync<PagedWrapper<ErrorLogItem>>(
+                    "logs/errors?pageSize=1&isResolved=false");
+
+            if (result.Success && result.Data != null)
+                _unresolvedErrors = result.Data.TotalCount;
+        }
+        catch (Exception) { }
+    }
+
+    // ── URL BUILDERS ──────────────────────────────
+    private string BuildActivityUrl()
+    {
+        var url = $"logs/activity?pageNumber={_currentPage}" +
+                  $"&pageSize={PageSize}";
+
+        if (!string.IsNullOrEmpty(_filterModule))
+            url += $"&module={_filterModule}";
+
+        if (!string.IsNullOrEmpty(_filterAction))
+            url += $"&action={_filterAction}";
+
+        if (_fromDate.HasValue)
+            url += $"&from={_fromDate.Value:yyyy-MM-dd}";
+
+        if (_toDate.HasValue)
+            url += $"&to={_toDate.Value:yyyy-MM-dd}";
+
+        return url;
+    }
+
+    private string BuildErrorUrl()
+    {
+        var url = $"logs/errors?pageNumber={_currentPage}" +
+                  $"&pageSize={PageSize}";
+
+        if (!string.IsNullOrEmpty(_filterSeverity))
+            url += $"&severity={_filterSeverity}";
+
+        if (!string.IsNullOrEmpty(_filterResolved))
+            url += $"&isResolved={_filterResolved}";
+
+        if (_fromDate.HasValue)
+            url += $"&from={_fromDate.Value:yyyy-MM-dd}";
+
+        if (_toDate.HasValue)
+            url += $"&to={_toDate.Value:yyyy-MM-dd}";
+
+        return url;
+    }
+
+    // ── TAB SWITCH ────────────────────────────────
+    private async Task SwitchTab(string tab)
+    {
+        _activeTab = tab;
+        _currentPage = 1;
+
+        if (tab == "activity") await LoadActivityLogsAsync();
+        else await LoadErrorLogsAsync();
+    }
+
+    // ── FILTER HANDLERS ───────────────────────────
+    private void OnModuleFilterChanged(
+        Microsoft.AspNetCore.Components.ChangeEventArgs e)
+        => _filterModule = e.Value?.ToString() ?? string.Empty;
+
+    private void OnActionFilterChanged(
+        Microsoft.AspNetCore.Components.ChangeEventArgs e)
+        => _filterAction = e.Value?.ToString() ?? string.Empty;
+
+    private void OnSeverityFilterChanged(
+        Microsoft.AspNetCore.Components.ChangeEventArgs e)
+        => _filterSeverity = e.Value?.ToString() ?? string.Empty;
+
+    private void OnResolvedFilterChanged(
+        Microsoft.AspNetCore.Components.ChangeEventArgs e)
+        => _filterResolved = e.Value?.ToString() ?? string.Empty;
+
+    private async Task ApplyFilters()
+    {
+        _currentPage = 1;
+        if (_activeTab == "activity") await LoadActivityLogsAsync();
+        else await LoadErrorLogsAsync();
+    }
+
+    private async Task ResetFilters()
+    {
+        _filterModule = string.Empty;
+        _filterAction = string.Empty;
+        _filterSeverity = string.Empty;
+        _filterResolved = string.Empty;
+        _fromDate = null;
+        _toDate = null;
+        _currentPage = 1;
+
+        if (_activeTab == "activity") await LoadActivityLogsAsync();
+        else await LoadErrorLogsAsync();
+    }
+
+    // ── PAGINATION ────────────────────────────────
+    private async Task PreviousPage()
+    {
+        if (_currentPage > 1)
+        {
+            _currentPage--;
+            if (_activeTab == "activity") await LoadActivityLogsAsync();
+            else await LoadErrorLogsAsync();
+        }
+    }
+
+    private async Task NextPage()
+    {
+        int maxPages = _activeTab == "activity"
+            ? _activityPages : _errorPages;
+
+        if (_currentPage < maxPages)
+        {
+            _currentPage++;
+            if (_activeTab == "activity") await LoadActivityLogsAsync();
+            else await LoadErrorLogsAsync();
+        }
+    }
+
+    // ── RESOLVE MODAL ─────────────────────────────
+    private void OpenResolveModal(ErrorLogItem err)
+    {
+        _selectedError = err;
+        _resolutionNotes = string.Empty;
+        _resolveError = false;
+        _showResolveModal = true;
+    }
+
+    private void CloseResolveModal()
+    {
+        _showResolveModal = false;
+        _selectedError = null;
+    }
+
+    private async Task SubmitResolveAsync()
+    {
+        if (string.IsNullOrWhiteSpace(_resolutionNotes))
+        {
+            _resolveError = true;
+            return;
+        }
+
+        if (_selectedError == null) return;
+
+        _isSaving = true;
+        try
+        {
+            var body = new { ResolutionNotes = _resolutionNotes };
+            var result = await HttpService.PatchAsync(
+                $"logs/errors/{_selectedError.Id}/resolve", body);
+
+            if (result.Success)
+            {
+                _showResolveModal = false;
+                SetAlert("Error marked as resolved.", "success");
+                await LoadErrorLogsAsync();
+                await LoadErrorCountAsync();
+            }
+            else
+            {
+                SetAlert(result.Message, "danger");
+            }
+        }
+        catch (Exception)
+        {
+            SetAlert("Failed to resolve error.", "danger");
+        }
+        finally
+        {
+            _isSaving = false;
+        }
+    }
+
+    // ── HELPERS ───────────────────────────────────
+    private static string GetSeverityClass(string severity)
+    {
+        if (severity == "Critical") return "badge-cancelled";
+        if (severity == "Warning") return "badge-pending";
+        return "badge-inprogress";
+    }
+
+    private void SetAlert(string message, string type)
+    {
+        _alertMessage = message;
+        _alertType = type;
+    }
+
+    private void ClearAlert() => _alertMessage = string.Empty;
+}

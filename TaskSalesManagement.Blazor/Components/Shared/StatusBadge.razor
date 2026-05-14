@@ -1,0 +1,55 @@
+﻿@* Components/Shared/StatusBadge.razor
+   Renders a colored status badge for Tasks, Sales, and Employees.
+   Usage:
+     <StatusBadge Status="Pending"  Type="task" />
+     <StatusBadge Status="Completed" Type="sale" />
+     <StatusBadge Status="Active"   Type="employee" /> *@
+
+<span class="badge-status @GetBadgeClass()">
+    @if (ShowIcon)
+    {
+        <i class="bi @GetIcon() me-1" style="font-size:10px;"></i>
+    }
+    @GetDisplayText()
+</span>
+
+@code {
+    [Parameter] public string Status { get; set; } = string.Empty;
+    [Parameter] public string Type { get; set; } = "task";
+    [Parameter] public bool ShowIcon { get; set; } = true;
+
+    // Badge CSS class based on status value
+    private string GetBadgeClass() => Status?.ToLower() switch
+    {
+        "pending" => "badge-pending",
+        "inprogress" => "badge-inprogress",
+        "completed" => "badge-completed",
+        "cancelled" => "badge-cancelled",
+        "refunded" => "badge-refunded",
+        "active" => "badge-completed",
+        "inactive" => "badge-cancelled",
+        "admin" => "badge-admin",
+        "user" => "badge-user",
+        _ => "badge-pending"
+    };
+
+    // Bootstrap icon for each status
+    private string GetIcon() => Status?.ToLower() switch
+    {
+        "pending" => "bi-clock",
+        "inprogress" => "bi-arrow-repeat",
+        "completed" => "bi-check-circle",
+        "cancelled" => "bi-x-circle",
+        "refunded" => "bi-arrow-return-left",
+        "active" => "bi-check-circle",
+        "inactive" => "bi-dash-circle",
+        _ => "bi-circle"
+    };
+
+    // Display text (InProgress → "In Progress")
+    private string GetDisplayText() => Status?.ToLower() switch
+    {
+        "inprogress" => "In Progress",
+        _ => Status ?? string.Empty
+    };
+}

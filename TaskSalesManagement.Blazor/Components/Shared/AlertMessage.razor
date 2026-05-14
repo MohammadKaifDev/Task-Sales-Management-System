@@ -1,0 +1,102 @@
+﻿@* Components/Shared/AlertMessage.razor
+   Reusable dismissible alert component.
+   Usage:
+     <AlertMessage Message="Saved!"
+                   Type="success"
+                   OnDismiss="HandleDismiss" />
+   Type values: success | danger | warning | info *@
+
+@if (_visible && !string.IsNullOrEmpty(Message))
+{
+    <div class="alert alert-@Type alert-dismissible
+                    d-flex align-items-start fade show
+                    rounded-3 shadow-sm"
+         role="alert">
+
+        @* Icon based on type *@
+        <i class="bi @GetIcon() me-2 mt-1 fs-6 flex-shrink-0"></i>
+
+        @* Message content *@
+        <div class="flex-grow-1">
+            @if (!string.IsNullOrEmpty(Title))
+            {
+                <strong class="d-block mb-1">@Title</strong>
+            }
+            @Message
+
+            @* List of extra errors if provided *@
+            @if (Errors?.Any() == true)
+            {
+                <ul class="mb-0 mt-1 ps-3" style="font-size:13px;">
+                    @foreach (var err in Errors)
+                    {
+                        <li>@err</li>
+                    }
+                </ul>
+            }
+        </div>
+
+        @* Auto-dismiss progress bar *@
+        @if (AutoDismissSeconds > 0)
+        {
+            <div class="position-absolute bottom-0 start-0 end-0"
+                 style="height:3px;border-radius:0 0 8px 8px;overflow:hidden;">
+                <div class="h-100 bg-@Type"
+                     style="opacity:0.4;width:@_progressWidth%;
+                                    transition:width @AutoDismissSeconds s linear;">
+                </div>
+            </div>
+        }
+
+        @* Dismiss button *@
+        <button type="button"
+                class="btn-close ms-2 flex-shrink-0"
+                @onclick="Dismiss"
+                aria-label="Close">
+        </button>
+
+    </div>
+}
+
+@code {
+    [Parameter] public string Message { get; set; } = string.Empty;
+    [Parameter] public string Title { get; set; } = string.Empty;
+    [Parameter] public string Type { get; set; } = "info";
+    [Parameter] public List<string>? Errors { get; set; }
+    [Parameter] public EventCallback OnDismiss { get; set; }
+    [Parameter] public int AutoDismissSeconds { get; set; } = 0;
+
+    private bool _visible = true;
+    private int _progressWidth = 100;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender && AutoDismissSeconds > 0)
+        {
+            // Start progress bar countdown
+            _progressWidth = 0;
+            StateHasChanged();
+
+            await Task.Delay(AutoDismissSeconds * 1000);
+            await Dismiss();
+        }
+    }
+
+    private async Task Dismiss()
+    {
+        _visible = false;
+        StateHasChanged();
+
+        if (OnDismiss.HasDelegate)
+            await OnDismiss.InvokeAsync();
+    }
+
+    private string GetIcon() => Type switch
+    {
+        "success" => "bi-check-circle-fill",
+        "danger" => "bi-exclamation-circle-fill",
+        "warning" => "bi-exclamation-triangle-fill",
+        "info" => "bi-info-circle-fill",
+        _ => "bi-info-circle-fill"
+    };
+}

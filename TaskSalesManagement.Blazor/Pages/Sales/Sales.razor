@@ -1,0 +1,696 @@
+﻿@page "/sales"
+@attribute [Authorize]
+@inject ISaleService SaleService
+@inject IEmployeeService EmployeeService
+@inject AppState AppStateService
+
+@inject IDashboardService DashboardService
+
+<PageTitle>Sales Management</PageTitle>
+
+<PageHeader Title="Sales Management"
+            Subtitle="Track and manage all sales records"
+            Icon="bi-graph-up-arrow"
+            ButtonText="Add Sale"
+            ButtonIcon="bi-plus-lg"
+            OnButtonClick="OpenCreateModal" />
+
+@* ── ALERTS ── *@
+@if (!string.IsNullOrEmpty(_alertMessage))
+{
+    <AlertMessage Message="@_alertMessage"
+                  Type="@_alertType"
+                  AutoDismissSeconds="4"
+                  OnDismiss="ClearAlert" />
+}
+
+
+@* ── SUMMARY CARDS ── *@
+<div class="row g-3 mb-3">
+    <div class="col-12 col-sm-6 col-xl-3">
+        <StatCard Title="Total Revenue"
+                  Value="@_totalRevenue"
+                  Icon="bi-currency-rupee"
+                  GradientClass="bg-gradient-primary"
+                  Subtitle="All sales" />
+    </div>
+    <div class="col-12 col-sm-6 col-xl-3">
+        <StatCard Title="Total Sales"
+                  Value="@_totalCount.ToString()"
+                  Icon="bi-cart-check"
+                  GradientClass="bg-gradient-success"
+                  Subtitle="Transactions" />
+    </div>
+    <div class="col-12 col-sm-6 col-xl-3">
+        <StatCard Title="Avg Order Value"
+                  Value="@_avgOrderValue"
+                  Icon="bi-bar-chart"
+                  GradientClass="bg-gradient-info"
+                  Subtitle="Per sale" />
+    </div>
+    <div class="col-12 col-sm-6 col-xl-3">
+        <StatCard Title="Completed"
+                  Value="@_completedCount.ToString()"
+                  Icon="bi-check-circle"
+                  GradientClass="bg-gradient-warning"
+                  Subtitle="Successful sales" />
+    </div>
+</div>
+
+@* ── FILTERS ── *@
+<div class="card mb-3">
+    <div class="card-body py-3 px-4">
+        <div class="row g-2 align-items-center">
+
+            <div class="col-12 col-md-3">
+                <select class="form-select form-select-sm"
+                        @onchange="OnEmployeeFilterChanged">
+                    <option value="">All Employees</option>
+                    @foreach (var emp in _employees)
+                    {
+                        <option value="@emp.EmployeeId">
+                            @emp.Name
+                        </option>
+                    }
+                </select>
+            </div>
+
+            <div class="col-6 col-md-2">
+                <input type="date"
+                       class="form-control form-control-sm"
+                       @bind="_fromDate"
+                       placeholder="From date" />
+            </div>
+
+            <div class="col-6 col-md-2">
+                <input type="date"
+                       class="form-control form-control-sm"
+                       @bind="_toDate"
+                       placeholder="To date" />
+            </div>
+
+            <div class="col-12 col-md-2 d-flex gap-2">
+                <button class="btn btn-sm btn-primary w-100"
+                        @onclick="LoadSalesAsync">
+                    <i class="bi bi-funnel me-1"></i>Filter
+                </button>
+                <button class="btn btn-sm btn-outline-secondary"
+                        @onclick="ResetFilters">
+                    <i class="bi bi-x-circle"></i>
+                </button>
+            </div>
+
+        </div>
+    </div>
+</div>
+
+@* ── SALES TABLE ── *@
+<DataCard Title="Sales Records"
+          Icon="bi-receipt"
+          Badge="@_totalCount.ToString()"
+          IsLoading="_isLoading"
+          LoadingMessage="Loading sales...">
+    <Body>
+        @if (!_sales.Any() && !_isLoading)
+        {
+            <EmptyState Icon="bi-cart-x"
+                        Title="No Sales Found"
+                        Message="No sales records match your filters."
+                        ButtonText="Add Sale"
+                        ButtonIcon="bi-plus-lg"
+                        OnButtonClick="OpenCreateModal" />
+        }
+        else
+        {
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th class="sl-th">#</th>
+                            <th class="sl-th">Product</th>
+                            <th class="sl-th">Employee</th>
+                            <th class="sl-th">Qty</th>
+                            <th class="sl-th">Unit Price</th>
+                            <th class="sl-th">Discount</th>
+                            <th class="sl-th">Total</th>
+                            <th class="sl-th">Date</th>
+                            <th class="sl-th">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @for (int i = 0; i < _sales.Count; i++)
+                        {
+                            var sale = _sales[i];
+                            <tr>
+                                <td class="sl-td text-muted"
+                                    style="font-size:12px;">
+                                    #@((_currentPage - 1) * PageSize + i + 1)
+                                </td>
+                                <td class="sl-td">
+                                    <div class="fw-semibold"
+                                         style="font-size:13px;">
+                                        @sale.ProductName.Truncate(30)
+                                    </div>
+                                </td>
+                                <td class="sl-td">
+                                    <span style="font-size:12px;">
+                                        @(sale.EmployeeName ?? "—")
+                                    </span>
+                                </td>
+                                <td class="sl-td text-center"
+                                    style="font-size:13px;">
+                                    @sale.Quantity
+                                </td>
+                                <td class="sl-td"
+                                    style="font-size:13px;">
+                                    ₹@sale.UnitPrice.ToString("N2")
+                                </td>
+                                <td class="sl-td text-center"
+                                    style="font-size:13px;">
+                                    @if (sale.DiscountPercent > 0)
+                                    {
+                                        <span class="badge bg-success
+                                                     bg-opacity-10
+                                                     text-success
+                                                     border border-success">
+                                            @sale.DiscountPercent%
+                                        </span>
+                                    }
+                                    else
+                                    {
+                                        <span class="text-muted">—</span>
+                                    }
+                                </td>
+                                <td class="sl-td fw-semibold text-success"
+                                    style="font-size:13px;">
+                                    ₹@sale.TotalAmount.ToString("N2")
+                                </td>
+                                <td class="sl-td text-muted"
+                                    style="font-size:12px;">
+                                    @sale.SaleDate.ToShortDate()
+                                </td>
+                                <td class="sl-td">
+                                    <div class="d-flex gap-1">
+                                        <ActionButton
+                                            Icon="bi-pencil"
+                                            Class="btn-outline-primary"
+                                            Title="Edit"
+                                            OnClick="@(() => OpenEditModal(sale))" />
+
+                                        @if (AppStateService.IsAdmin)
+                                        {
+                                            <ActionButton
+                                                Icon="bi-trash"
+                                                Class="btn-outline-danger"
+                                                Title="Delete"
+                                                OnClick="@(() => ConfirmDelete(sale))" />
+                                        }
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+
+            @* Pagination *@
+            @if (_totalPages > 1)
+            {
+                <div class="d-flex justify-content-between
+                            align-items-center px-4 py-3 border-top">
+                    <span class="text-muted" style="font-size:13px;">
+
+                        Showing @StartRecord - @EndRecord of @_totalCount records
+                    </span>
+                    <div class="d-flex gap-2">
+                        <button class="btn btn-sm btn-outline-secondary"
+                                disabled="@(_currentPage <= 1)"
+                                @onclick="PreviousPage">
+                            <i class="bi bi-chevron-left"></i>
+                        </button>
+                        <span class="btn btn-sm btn-primary disabled">
+                            Page @_currentPage of @_totalPages
+                        </span>
+                        <button class="btn btn-sm btn-outline-secondary"
+                                disabled="@(_currentPage >= _totalPages)"
+                                @onclick="NextPage">
+                            <i class="bi bi-chevron-right"></i>
+                        </button>
+                    </div>
+                </div>
+            }
+        }
+    </Body>
+</DataCard>
+
+@* ── CREATE / EDIT MODAL ── *@
+@if (_showModal)
+{
+    <div class="modal-backdrop fade show" style="z-index:1050;"></div>
+    <div class="modal fade show d-block" style="z-index:1055;" tabindex="-1">
+        <div class="modal-dialog modal-dialog-centered modal-lg">
+            <div class="modal-content border-0 shadow-lg rounded-4">
+
+                <div class="modal-header border-0 pb-0">
+                    <h5 class="modal-title fw-bold">
+                        <i class="bi bi-cart me-2 text-primary"></i>
+                        @_modalTitle
+                    </h5>
+                    <button type="button" class="btn-close"
+                            @onclick="CloseModal">
+                    </button>
+                </div>
+
+                <div class="modal-body">
+                    <EditForm Model="_saleForm"
+                              OnValidSubmit="SaveSaleAsync">
+                        <DataAnnotationsValidator />
+
+                        <div class="row g-3">
+
+                            <div class="col-12 col-md-6">
+                                <label class="form-label fw-semibold">
+                                    Product Name
+                                    <span class="text-danger">*</span>
+                                </label>
+                                <InputText @bind-Value="_saleForm.ProductName"
+                                           class="form-control"
+                                           placeholder="Enter product name" />
+                                <ValidationMessage
+                                    For="@(() => _saleForm.ProductName)"
+                                    class="text-danger small" />
+                            </div>
+
+                            <div class="col-12 col-md-6">
+                                <label class="form-label fw-semibold">
+                                    Employee
+                                    <span class="text-danger">*</span>
+                                </label>
+                                <InputSelect @bind-Value="_saleForm.EmployeeId"
+                                             class="form-select">
+                                    <option value="0">-- Select Employee --</option>
+                                    @foreach (var emp in _employees)
+                                    {
+                                        <option value="@emp.EmployeeId">
+                                            @emp.Name
+                                        </option>
+                                    }
+                                </InputSelect>
+                                <ValidationMessage
+                                    For="@(() => _saleForm.EmployeeId)"
+                                    class="text-danger small" />
+                            </div>
+
+                            <div class="col-12 col-md-4">
+                                <label class="form-label fw-semibold">
+                                    Quantity
+                                    <span class="text-danger">*</span>
+                                </label>
+                                <InputNumber @bind-Value="_saleForm.Quantity"
+                                             class="form-control"
+                                             min="1" />
+                                <ValidationMessage
+                                    For="@(() => _saleForm.Quantity)"
+                                    class="text-danger small" />
+                            </div>
+
+                            <div class="col-12 col-md-4">
+                                <label class="form-label fw-semibold">
+                                    Unit Price (₹)
+                                    <span class="text-danger">*</span>
+                                </label>
+                                <InputNumber @bind-Value="_saleForm.UnitPrice"
+                                             class="form-control"
+                                             min="0.01" />
+                                <ValidationMessage
+                                    For="@(() => _saleForm.UnitPrice)"
+                                    class="text-danger small" />
+                            </div>
+
+                            <div class="col-12 col-md-4">
+                                <label class="form-label fw-semibold">
+                                    Discount (%)
+                                </label>
+                                <InputNumber
+                                    @bind-Value="_saleForm.DiscountPercent"
+                                    class="form-control"
+                                    min="0" max="100" />
+                            </div>
+
+                            @* Preview total *@
+                            <div class="col-12">
+                                <div class="alert alert-info py-2 px-3 mb-0"
+                                     style="font-size:13px;">
+                                    <i class="bi bi-calculator me-2"></i>
+                                    <strong>Estimated Total: </strong>
+                                    ₹@CalculateTotal().ToString("N2")
+                                </div>
+                            </div>
+
+                            <div class="col-12 col-md-6">
+                                <label class="form-label fw-semibold">
+                                    Sale Date
+                                    <span class="text-danger">*</span>
+                                </label>
+                                <InputDate @bind-Value="_saleForm.SaleDate"
+                                           class="form-control" />
+                                <ValidationMessage
+                                    For="@(() => _saleForm.SaleDate)"
+                                    class="text-danger small" />
+                            </div>
+
+                            <div class="col-12 col-md-6">
+                                <label class="form-label fw-semibold">
+                                    Notes
+                                </label>
+                                <InputText @bind-Value="_saleForm.Notes"
+                                           class="form-control"
+                                           placeholder="Optional notes" />
+                            </div>
+
+                        </div>
+
+                        <div class="d-flex justify-content-end gap-2 mt-4">
+                            <button type="button"
+                                    class="btn btn-light px-4"
+                                    @onclick="CloseModal">
+                                Cancel
+                            </button>
+                            <button type="submit"
+                                    class="btn btn-primary px-4"
+                                    disabled="@_isSaving">
+                                @if (_isSaving)
+                                {
+                                    <span class="spinner-border
+                                                 spinner-border-sm me-2">
+                                    </span>
+                                }
+                                @_saveButtonText
+                            </button>
+                        </div>
+
+                    </EditForm>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@* ── CONFIRM DELETE ── *@
+<ConfirmDialog @ref="_confirmDialog"
+               Title="Delete Sale"
+               Message="@_deleteMessage"
+               ConfirmText="Delete"
+               ConfirmClass="btn-danger"
+               Icon="bi-trash"
+               OnConfirm="DeleteSaleAsync" />
+
+<style>
+    .sl-th {
+        font-size: 11px;
+        font-weight: 700;
+        text-transform: uppercase;
+        color: #64748b;
+        padding: 12px 16px;
+        white-space: nowrap;
+    }
+    .sl-td { padding: 12px 16px; }
+</style>
+
+@code {
+    // ── STATE ─────────────────────────────────────
+    private bool                  _isLoading    = true;
+    private bool                  _isSaving     = false;
+    private bool                  _showModal    = false;
+    private bool                  _isEditMode   = false;
+    private int                   _editSaleId   = 0;
+    private string                _alertMessage = string.Empty;
+    private string                _alertType    = "success";
+    private int?                  _filterEmpId  = null;
+    private DateTime?             _fromDate     = null;
+    private DateTime?             _toDate       = null;
+    private int                   _currentPage  = 1;
+    private int                   _totalPages   = 1;
+    private int                   _totalCount   = 0;
+    private const int             PageSize      = 15;
+
+    private List<SaleResponse>    _sales        = new();
+    private List<EmployeeSummary> _employees    = new();
+    private SaleResponse?         _saleToDelete;
+    private ConfirmDialog?        _confirmDialog;
+    private CreateSaleRequest     _saleForm     = new();
+
+    // Pre-computed display strings
+    private string _modalTitle     = "Add Sale";
+    private string _saveButtonText = "Add Sale";
+    private string _deleteMessage  = string.Empty;
+    private string _totalRevenue   = "₹0";
+    private string _avgOrderValue  = "₹0";
+    private int    _completedCount = 0;
+
+
+    // ── LIFECYCLE ─────────────────────────────────
+    protected override async Task OnInitializedAsync()
+    {
+        await Task.WhenAll(LoadSalesAsync(), LoadEmployeesAsync());
+    }
+
+    // ── LOAD ──────────────────────────────────────
+    private async Task LoadSalesAsync()
+    {
+        _isLoading = true;
+        try
+        {
+            var result = await SaleService.GetSalesAsync(
+                pageNumber: _currentPage,
+                pageSize:   PageSize,
+                employeeId: _filterEmpId,
+                fromDate:   _fromDate,
+                toDate:     _toDate);
+
+            if (result.Success && result.Data != null)
+            {
+                _sales = result.Data.Items ?? new();
+                _totalCount = result.Data.TotalCount;
+                _totalPages = result.Data.TotalPages;
+
+                // ✅ FIX PAGINATION HERE
+                if (_currentPage > _totalPages)
+                {
+                    _currentPage = _totalPages == 0 ? 1 : _totalPages;
+                    await LoadSalesAsync(); // VERY IMPORTANT
+                    return;
+                }
+
+                // Pre-compute summary values
+                var summary = await DashboardService.GetDashboardSummaryAsync();
+
+                if (summary.Success && summary.Data != null)
+                {
+                    _totalRevenue = "₹" + summary.Data.TotalRevenue.ToString("N0");
+                    _avgOrderValue = "₹" + summary.Data.AverageOrderValue.ToString("N0");
+                }
+            }
+            else
+            {
+                SetAlert(result.Message, "warning");
+            }
+        }
+        catch (Exception)
+        {
+            SetAlert("Failed to load sales.", "danger");
+        }
+        finally
+        {
+            _isLoading = false;
+        }
+    }
+
+    private async Task LoadEmployeesAsync()
+    {
+        var result = await EmployeeService.GetEmployeeSummariesAsync();
+        if (result.Success && result.Data != null)
+            _employees = result.Data;
+    }
+
+    // ── FILTERS ───────────────────────────────────
+    
+
+    private async Task OnEmployeeFilterChanged(
+        Microsoft.AspNetCore.Components.ChangeEventArgs e)
+    {
+        var val      = e.Value?.ToString();
+        _filterEmpId = int.TryParse(val, out var id) ? id : null;
+        _currentPage = 1;
+        await LoadSalesAsync();
+    }
+
+    private async Task ResetFilters()
+    {
+        _filterEmpId  = null;
+        _fromDate     = null;
+        _toDate       = null;
+        _currentPage  = 1;
+        await LoadSalesAsync();
+    }
+
+    // ── PAGINATION ────────────────────────────────
+    private async Task PreviousPage()
+    {
+        if (_currentPage > 1) { _currentPage--; await LoadSalesAsync(); }
+    }
+
+    private async Task NextPage()
+    {
+        if (_currentPage < _totalPages)
+        {
+            _currentPage++;
+            await LoadSalesAsync();
+        }
+    }
+
+    // ── MODAL ─────────────────────────────────────
+    private void OpenCreateModal()
+    {
+        _isEditMode     = false;
+        _editSaleId     = 0;
+        _modalTitle     = "Add New Sale";
+        _saveButtonText = "Add Sale";
+        _saleForm       = new CreateSaleRequest
+        {
+            Quantity        = 1,
+            DiscountPercent = 0,
+            SaleDate        = DateTime.Today
+        };
+        _showModal = true;
+    }
+
+    private void OpenEditModal(SaleResponse sale)
+    {
+        _isEditMode     = true;
+        _editSaleId     = sale.SaleId;
+        _modalTitle     = "Edit Sale";
+        _saveButtonText = "Save Changes";
+        _saleForm       = new CreateSaleRequest
+        {
+            ProductName     = sale.ProductName,
+            Quantity        = sale.Quantity,
+            UnitPrice       = sale.UnitPrice,
+            DiscountPercent = sale.DiscountPercent,
+            EmployeeId      = sale.EmployeeId,
+            SaleDate        = sale.SaleDate,
+            Notes           = sale.Notes
+        };
+        _showModal = true;
+    }
+
+    private void CloseModal() => _showModal = false;
+
+    // ── SAVE ──────────────────────────────────────
+    private async Task SaveSaleAsync()
+    {
+        _isSaving = true;
+        try
+        {
+            ApiResponse<SaleResponse> result;
+
+            if (_isEditMode)
+            {
+                var updateReq = new UpdateSaleRequest
+                {
+                    ProductName     = _saleForm.ProductName,
+                    Quantity        = _saleForm.Quantity,
+                    UnitPrice       = _saleForm.UnitPrice,
+                    DiscountPercent = _saleForm.DiscountPercent,
+                    EmployeeId      = _saleForm.EmployeeId,
+                    SaleDate        = _saleForm.SaleDate,
+                    Notes           = _saleForm.Notes
+                };
+                result = await SaleService.UpdateSaleAsync(
+                    _editSaleId, updateReq);
+            }
+            else
+            {
+                result = await SaleService.CreateSaleAsync(_saleForm);
+            }
+
+            if (result.Success)
+            {
+                _showModal = false;
+                var action = _isEditMode ? "updated" : "created";
+                SetAlert("Sale " + action + " successfully.", "success");
+                await LoadSalesAsync();
+            }
+            else
+            {
+                SetAlert(result.Message, "danger");
+            }
+        }
+        catch (Exception)
+        {
+            SetAlert("An error occurred. Please try again.", "danger");
+        }
+        finally
+        {
+            _isSaving = false;
+        }
+    }
+
+    // ── DELETE ────────────────────────────────────
+    private async Task ConfirmDelete(SaleResponse sale)
+    {
+        _saleToDelete  = sale;
+        _deleteMessage = "Delete sale record for "
+            + sale.ProductName + " (₹"
+            + sale.TotalAmount.ToString("N2") + ")? This cannot be undone.";
+
+        if (_confirmDialog != null)
+            await _confirmDialog.ShowAsync();
+    }
+
+    private async Task DeleteSaleAsync()
+    {
+        if (_saleToDelete == null) return;
+
+        var result = await SaleService.DeleteSaleAsync(_saleToDelete.SaleId);
+
+        if (result.Success)
+        {
+            SetAlert("Sale deleted successfully.", "success");
+            await LoadSalesAsync();
+        }
+        else
+        {
+            SetAlert(result.Message, "danger");
+        }
+
+        _saleToDelete = null;
+    }
+
+    // ── CALCULATE PREVIEW TOTAL ───────────────────
+    private decimal CalculateTotal()
+    {
+        if (_saleForm.Quantity <= 0 || _saleForm.UnitPrice <= 0)
+            return 0;
+
+        decimal subtotal = _saleForm.Quantity * _saleForm.UnitPrice;
+        decimal discount = subtotal * (_saleForm.DiscountPercent / 100m);
+        return subtotal - discount;
+    }
+
+    // ── HELPERS ───────────────────────────────────
+    private void SetAlert(string message, string type)
+    {
+        _alertMessage = message;
+        _alertType    = type;
+    }
+
+    private void ClearAlert() => _alertMessage = string.Empty;
+
+
+    private int StartRecord =>
+     _totalCount == 0 ? 0 : (_currentPage - 1) * PageSize + 1;
+
+    private int EndRecord =>
+        _totalCount == 0 ? 0 : Math.Min(_currentPage * PageSize, _totalCount);
+}

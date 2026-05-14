@@ -1,0 +1,540 @@
+﻿@* Pages/Scheduler/TaskScheduler.razor
+   All errors fixed:
+   - context → @context in EventTemplate
+   - ScheduleTemplates removed (use EventRendered instead)
+   - ValidationRules typed correctly
+   - OnActionBegin wrapped in EventCallback
+   - ActionEventArgs fully qualified *@
+
+@page "/scheduler"
+@attribute [Authorize]
+@inject ITaskService     TaskService
+@inject IEmployeeService EmployeeService
+@inject AppState         AppStateService
+
+<PageTitle>Task Scheduler</PageTitle>
+
+<PageHeader Title="Task Scheduler"
+            Subtitle="Schedule and manage tasks on a calendar"
+            Icon="bi-calendar3" />
+
+@* ── ALERTS ── *@
+@if (!string.IsNullOrEmpty(_alertMessage))
+{
+    <AlertMessage Message="@_alertMessage"
+                  Type="@_alertType"
+                  AutoDismissSeconds="5"
+                  OnDismiss="ClearAlert" />
+}
+
+@* ── SUMMARY CARDS ── *@
+<div class="row g-3 mb-3">
+    <div class="col-6 col-md-3">
+        <StatCard Title="Total"
+                  Value="@_totalCount.ToString()"
+                  Icon="bi-calendar-check"
+                  GradientClass="bg-gradient-primary"
+                  Subtitle="All tasks" />
+    </div>
+    <div class="col-6 col-md-3">
+        <StatCard Title="Pending"
+                  Value="@_pendingCount.ToString()"
+                  Icon="bi-clock"
+                  GradientClass="bg-gradient-warning"
+                  Subtitle="Awaiting action" />
+    </div>
+    <div class="col-6 col-md-3">
+        <StatCard Title="In Progress"
+                  Value="@_inProgressCount.ToString()"
+                  Icon="bi-arrow-repeat"
+                  GradientClass="bg-gradient-info"
+                  Subtitle="Active now" />
+    </div>
+    <div class="col-6 col-md-3">
+        <StatCard Title="Overdue"
+                  Value="@_overdueCount.ToString()"
+                  Icon="bi-exclamation-triangle"
+                  GradientClass="bg-gradient-danger"
+                  Subtitle="Past deadline" />
+    </div>
+</div>
+
+@* ── LEGEND ── *@
+<div class="card mb-3">
+    <div class="card-body py-2 px-4">
+        <div class="d-flex align-items-center gap-4 flex-wrap">
+            <span class="text-muted small fw-semibold">Legend:</span>
+            @foreach (var leg in _legend)
+            {
+                <div class="d-flex align-items-center gap-2">
+                    <div style="width:12px;height:12px;
+                                border-radius:3px;
+                                background:@leg.Color;">
+                    </div>
+                    <span style="font-size:12px;color:#64748b;">
+                        @leg.Label
+                    </span>
+                </div>
+            }
+        </div>
+    </div>
+</div>
+
+@* ── SCHEDULER ── *@
+@if (_isLoading)
+{
+    <LoadingSpinner Message="Loading scheduler..." />
+}
+else
+{
+    <div class="card shadow-sm"
+         style="border-radius:12px;overflow:hidden;">
+        <div class="card-body p-0">
+
+            <SfSchedule TValue="ScheduleAppointment"
+                        @ref="_schedule"
+                        Height="680px"
+                        SelectedDate="@DateTime.Today"
+                        CurrentView="View.Month"
+                        EnableAutoRowHeight="true"
+                        ShowQuickInfo="true">
+
+                @* ── VIEWS ── *@
+                <ScheduleViews>
+                    <ScheduleView Option="View.Day" />
+                    <ScheduleView Option="View.Week" />
+                    <ScheduleView Option="View.WorkWeek" />
+                    <ScheduleView Option="View.Month"
+                                  ShowWeekNumber="true" />
+                </ScheduleViews>
+
+                @* ── DATA + FIELD MAPPING ──
+                   FIX: ValidationRules uses typed object
+                        not Dictionary<string,object>       *@
+                <ScheduleEventSettings TValue="ScheduleAppointment"
+                                       DataSource="@_appointments">
+                    <ScheduleField>
+                        <FieldSubject Name="Subject"
+                                      Title="Task Title"
+                                      Validation="@_titleRules" />
+                        <FieldStartTime Name="StartTime"
+                                        Title="Start Date"
+                                        Validation="@_dateRules" />
+                        <FieldEndTime Name="EndTime"
+                                      Title="End Date"
+                                      Validation="@_dateRules" />
+                        <FieldDescription Name="Description"
+                                          Title="Description" />
+                    </ScheduleField>
+                </ScheduleEventSettings>
+
+                @* ── CRUD HANDLER ──
+                   FIX: EventCallback<> wraps async method
+                   FIX: Syncfusion.Blazor.Schedule.ActionEventArgs
+                        fully qualifies to avoid Grid ambiguity   *@
+                <ScheduleEvents TValue="ScheduleAppointment"
+                                OnActionBegin="@HandleActionBegin"
+                                EventRendered="@HandleEventRendered" />
+
+            </SfSchedule>
+
+        </div>
+    </div>
+}
+
+@* ── CONFIRM DELETE ── *@
+<ConfirmDialog @ref="_confirmDialog"
+               Title="Delete Task"
+               Message="@_deleteMessage"
+               ConfirmText="Delete"
+               ConfirmClass="btn-danger"
+               Icon="bi-trash"
+               OnConfirm="ExecuteDeleteAsync" />
+
+<style>
+    .e-schedule {
+        font-family: 'Segoe UI', system-ui, sans-serif;
+        border: none;
+    }
+
+    .e-schedule .e-header-bar {
+        background: #f8fafc;
+        border-bottom: 1px solid #e2e8f0;
+    }
+
+    .e-schedule .e-appointment {
+        border: none;
+        border-radius: 6px;
+        font-size: 11px;
+        font-weight: 600;
+    }
+
+    .e-schedule .e-appointment:hover {
+        opacity: 0.88;
+        box-shadow: 0 2px 8px rgba(0,0,0,0.18);
+    }
+
+    .e-schedule .e-month-view .e-current-date .e-date-header {
+        background: #4f46e5 !important;
+        color: white !important;
+        border-radius: 50% !important;
+    }
+
+    .e-schedule .e-month-view .e-current-day {
+        color: #4f46e5 !important;
+        font-weight: 700 !important;
+    }
+
+    .e-schedule .e-active-view .e-tbar-btn-text {
+        color: #4f46e5 !important;
+        font-weight: 600 !important;
+    }
+
+    .e-quick-popup-wrapper {
+        border-radius: 10px !important;
+        box-shadow: 0 8px 24px rgba(0,0,0,0.12) !important;
+        border: 1px solid #e2e8f0 !important;
+    }
+
+    .e-schedule-dialog.e-dialog {
+        border-radius: 14px !important;
+    }
+
+    .e-schedule-dialog .e-dlg-header-content {
+        background: linear-gradient(135deg, #4f46e5, #7c3aed);
+        border-radius: 14px 14px 0 0;
+        padding: 16px 24px;
+    }
+
+    .e-schedule-dialog .e-title-text {
+        color: white !important;
+        font-weight: 700 !important;
+    }
+
+    .e-schedule-dialog .e-btn-icon.e-icon-dlg-close {
+        color: white !important;
+    }
+
+    .e-schedule .e-more-indicator {
+        color: #4f46e5;
+        font-weight: 600;
+        font-size: 11px;
+    }
+
+    .e-schedule .e-selected-cell {
+        background: rgba(79,70,229,0.06) !important;
+    }
+</style>
+
+@code {
+    // ── REFS ──────────────────────────────────────
+    private SfSchedule<ScheduleAppointment>? _schedule;
+    private ConfirmDialog?                   _confirmDialog;
+
+    // ── STATE ─────────────────────────────────────
+    private bool   _isLoading     = true;
+    private string _alertMessage  = string.Empty;
+    private string _alertType     = "success";
+    private string _deleteMessage = string.Empty;
+    private int    _pendingDeleteId = 0;
+
+    private List<ScheduleAppointment> _appointments = new();
+    private List<EmployeeSummary>     _employees    = new();
+
+    // ── COUNTS ────────────────────────────────────
+    private int _totalCount      = 0;
+    private int _pendingCount    = 0;
+    private int _inProgressCount = 0;
+    private int _overdueCount    = 0;
+
+    // ─────────────────────────────────────────────
+    // FIX: ValidationRules is a typed Syncfusion class.
+    //      NOT Dictionary<string, object>
+    // ─────────────────────────────────────────────
+    private Syncfusion.Blazor.Schedule.ValidationRules _titleRules =
+     new Syncfusion.Blazor.Schedule.ValidationRules
+     {
+         Required = true
+     };
+
+    private Syncfusion.Blazor.Schedule.ValidationRules _dateRules =
+        new Syncfusion.Blazor.Schedule.ValidationRules
+        {
+            Required = true
+        };
+
+    // ── LEGEND ────────────────────────────────────
+    private readonly List<(string Label, string Color)> _legend = new()
+    {
+        ("Pending",     "#f59e0b"),
+        ("In Progress", "#3b82f6"),
+        ("Completed",   "#10b981"),
+        ("Cancelled",   "#94a3b8"),
+        ("Overdue",     "#ef4444")
+    };
+
+    // ═══════════════════════════════════════════════
+    // LIFECYCLE
+    // ═══════════════════════════════════════════════
+    protected override async Task OnInitializedAsync()
+    {
+        await Task.WhenAll(
+            LoadAppointmentsAsync(),
+            LoadEmployeesAsync());
+    }
+
+    // ═══════════════════════════════════════════════
+    // LOAD DATA
+    // ═══════════════════════════════════════════════
+    private async Task LoadAppointmentsAsync()
+    {
+        _isLoading = true;
+        try
+        {
+            var result = await TaskService.GetTasksAsync(
+                pageNumber: 1,
+                pageSize:   500);
+
+            if (result.Success && result.Data != null)
+            {
+                var tasks = result.Data.Items;
+                var now   = DateTime.Now;
+
+                _appointments    = tasks
+                    .Select(t => ToAppointment(t, now))
+                    .ToList();
+
+                _totalCount      = tasks.Count;
+                _pendingCount    = tasks.Count(t => t.Status == "Pending");
+                _inProgressCount = tasks.Count(t => t.Status == "InProgress");
+                _overdueCount    = tasks.Count(t =>
+                    t.DueDate < now       &&
+                    t.Status  != "Completed" &&
+                    t.Status  != "Cancelled");
+            }
+            else
+            {
+                SetAlert(result.Message, "warning");
+            }
+        }
+        catch (Exception)
+        {
+            SetAlert("Failed to load tasks.", "danger");
+        }
+        finally
+        {
+            _isLoading = false;
+        }
+    }
+
+    private async Task LoadEmployeesAsync()
+    {
+        var result = await EmployeeService.GetEmployeeSummariesAsync();
+        if (result.Success && result.Data != null)
+            _employees = result.Data;
+    }
+
+    // ═══════════════════════════════════════════════
+    // CRUD — OnActionBegin
+    //
+    // FIX 1: Use fully qualified
+    //        Syncfusion.Blazor.Schedule.ActionEventArgs<T>
+    //        to resolve ambiguity with Grids.ActionEventArgs<T>
+    //
+    // FIX 2: Method signature must be void or Task.
+    //        ScheduleEvents binds OnActionBegin as EventCallback
+    //        so async Task works via automatic wrapping.
+    // ═══════════════════════════════════════════════
+    private async Task HandleActionBegin(
+        Syncfusion.Blazor.Schedule.ActionEventArgs<ScheduleAppointment> args)
+    {
+        // ── CREATE ─────────────────────────────────
+        if (args.ActionType == ActionType.EventCreate
+            && args.AddedRecords?.Count > 0)
+        {
+            args.Cancel = true;
+
+            var a = args.AddedRecords[0];
+
+            var req = new CreateTaskRequest
+            {
+                Title              = a.Subject,
+                Description        = a.Description,
+                Priority           = DefaultIfEmpty(a.Priority, "Medium"),
+                Status             = DefaultIfEmpty(a.Status,   "Pending"),
+                DueDate            = a.StartTime.Date,
+                AssignedEmployeeId = a.EmployeeId
+            };
+
+            var result = await TaskService.CreateTaskAsync(req);
+
+            if (result.Success)
+            {
+                SetAlert("Task created successfully.", "success");
+                await LoadAppointmentsAsync();
+            }
+            else
+            {
+                SetAlert(result.Message, "danger");
+            }
+        }
+
+        // ── EDIT ───────────────────────────────────
+        else if (args.ActionType == ActionType.EventChange
+                 && args.ChangedRecords?.Count > 0)
+        {
+            args.Cancel = true;
+
+            var a = args.ChangedRecords[0];
+
+            var req = new UpdateTaskRequest
+            {
+                Title              = a.Subject,
+                Description        = a.Description,
+                Priority           = DefaultIfEmpty(a.Priority, "Medium"),
+                Status             = DefaultIfEmpty(a.Status,   "Pending"),
+                DueDate            = a.StartTime.Date,
+                AssignedEmployeeId = a.EmployeeId
+            };
+
+            var result = await TaskService.UpdateTaskAsync(a.Id, req);
+
+            if (result.Success)
+            {
+                SetAlert("Task updated successfully.", "success");
+                await LoadAppointmentsAsync();
+            }
+            else
+            {
+                SetAlert(result.Message, "danger");
+            }
+        }
+
+        // ── DELETE ─────────────────────────────────
+        else if (args.ActionType == ActionType.EventRemove
+                 && args.DeletedRecords?.Count > 0)
+        {
+            args.Cancel = true;
+
+            var a = args.DeletedRecords[0];
+
+            _pendingDeleteId = a.Id;
+            _deleteMessage   = "Delete task: \""
+                               + a.Subject.Truncate(40)
+                               + "\"? This cannot be undone.";
+
+            if (_confirmDialog != null)
+                await _confirmDialog.ShowAsync();
+        }
+    }
+
+    // ═══════════════════════════════════════════════
+    // EventRendered — apply CategoryColor to each block
+    //
+    // FIX: Replaces EventTemplate (which caused CS0103 'context')
+    //      EventRendered is the correct API for styling appointments.
+    //      It fires after each appointment renders and lets us
+    //      inject inline CSS attributes directly.
+    // ═══════════════════════════════════════════════
+    private void HandleEventRendered(
+    EventRenderedArgs<ScheduleAppointment> args)
+    {
+        // 🛑 SAFETY CHECKS (MANDATORY)
+        if (args == null || args.Data == null)
+            return;
+
+        var color = args.Data.CategoryColor;
+
+        if (string.IsNullOrWhiteSpace(color))
+            return;
+
+        // 🛑 Ensure Attributes dictionary exists
+        args.Attributes ??= new Dictionary<string, object>();
+
+        // ✅ Apply styles safely
+        args.Attributes["style"] =
+            $"background:{color};" +
+            $"border-left:3px solid rgba(0,0,0,0.15);" +
+            $"color:white;";
+    }
+
+    // ═══════════════════════════════════════════════
+    // EXECUTE DELETE (after confirm)
+    // ═══════════════════════════════════════════════
+    private async Task ExecuteDeleteAsync()
+    {
+        if (_pendingDeleteId == 0) return;
+
+        try
+        {
+            var result = await TaskService.DeleteTaskAsync(
+                _pendingDeleteId);
+
+            if (result.Success)
+            {
+                SetAlert("Task deleted successfully.", "success");
+                await LoadAppointmentsAsync();
+            }
+            else
+            {
+                SetAlert(result.Message, "danger");
+            }
+        }
+        catch (Exception)
+        {
+            SetAlert("Failed to delete task.", "danger");
+        }
+        finally
+        {
+            _pendingDeleteId = 0;
+        }
+    }
+
+    // ═══════════════════════════════════════════════
+    // MAPPING: TaskResponse → ScheduleAppointment
+    // ═══════════════════════════════════════════════
+    private static ScheduleAppointment ToAppointment(
+        TaskResponse task, DateTime now)
+    {
+        bool isOverdue =
+            task.DueDate < now       &&
+            task.Status  != "Completed" &&
+            task.Status  != "Cancelled";
+
+        string color = isOverdue               ? "#ef4444"
+            : task.Status == "Completed"       ? "#10b981"
+            : task.Status == "InProgress"      ? "#3b82f6"
+            : task.Status == "Cancelled"       ? "#94a3b8"
+            :                                    "#f59e0b";
+
+        var dueDate = task.DueDate.Date;
+
+        return new ScheduleAppointment
+        {
+            Id            = task.TaskId,
+            Subject       = task.Title,
+            Description   = task.Description   ?? string.Empty,
+            StartTime     = dueDate.AddHours(9),
+            EndTime       = dueDate.AddHours(10),
+            IsAllDay      = false,
+            CategoryColor = color,
+            Priority      = task.Priority,
+            Status        = task.Status,
+            EmployeeId    = task.AssignedEmployeeId,
+            AssigneeName  = task.AssignedEmployeeName ?? string.Empty,
+            DueDate       = task.DueDate
+        };
+    }
+
+    // ── HELPERS ───────────────────────────────────
+    private static string DefaultIfEmpty(string? value, string fallback)
+        => string.IsNullOrWhiteSpace(value) ? fallback : value;
+
+    private void SetAlert(string message, string type)
+    {
+        _alertMessage = message;
+        _alertType    = type;
+    }
+
+    private void ClearAlert() => _alertMessage = string.Empty;
+}

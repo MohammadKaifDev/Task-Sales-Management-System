@@ -1,0 +1,254 @@
+﻿@page "/logs/my-activity"
+@attribute [Authorize]
+@inject HttpService HttpService
+@inject AppState AppStateService
+
+<PageTitle>My Activity</PageTitle>
+
+<PageHeader Title="My Activity"
+            Subtitle="Your recent actions in the system"
+            Icon="bi-activity" />
+
+@if (_isLoading)
+{
+    <LoadingSpinner Message="Loading your activity..." />
+}
+else
+{
+    @* ── SUMMARY ROW ── *@
+    <div class="row g-3 mb-4">
+        <div class="col-12 col-sm-4">
+            <StatCard Title="Total Actions"
+                      Value="@_logs.Count.ToString()"
+                      Icon="bi-lightning"
+                      GradientClass="bg-gradient-primary"
+                      Subtitle="All time" />
+        </div>
+        <div class="col-12 col-sm-4">
+            <StatCard Title="Successful"
+                      Value="@_successCount.ToString()"
+                      Icon="bi-check-circle"
+                      GradientClass="bg-gradient-success"
+                      Subtitle="Completed actions" />
+        </div>
+        <div class="col-12 col-sm-4">
+            <StatCard Title="Failed"
+                      Value="@_failedCount.ToString()"
+                      Icon="bi-x-circle"
+                      GradientClass="bg-gradient-danger"
+                      Subtitle="Failed attempts" />
+        </div>
+    </div>
+
+    @* ── ACTIVITY TIMELINE ── *@
+    <DataCard Title="Recent Activity"
+              Icon="bi-clock-history"
+              Badge="@_logs.Count.ToString()">
+        <Body>
+            @if (!_logs.Any())
+            {
+                <EmptyState Icon="bi-activity"
+                            Title="No Activity Yet"
+                            Message="Your actions will appear here." />
+            }
+            else
+            {
+                <div class="p-4">
+                    @foreach (var log in _logs)
+                    {
+                        <div class="activity-item">
+                            <div class="activity-icon
+                                              @(log.IsSuccess
+                                                                     ? "activity-success"
+                                                                     : "activity-failed")">
+                    <i class="bi @GetActionIcon(log.Action)"></i>
+                </div>
+                <div class="activity-content">
+                    <div class="d-flex justify-content-between
+                                            align-items-start">
+                        <div>
+                            <span class="fw-semibold"
+                                  style="font-size:13px;">
+                                @log.Action
+                            </span>
+                            <span class="badge bg-light text-dark
+                                                     border ms-2"
+                                  style="font-size:10px;">
+                                @log.Module
+                            </span>
+                        </div>
+                        <span class="text-muted"
+                              style="font-size:11px;
+                                                 white-space:nowrap;">
+                            @log.Timestamp.ToRelativeTime()
+                        </span>
+                    </div>
+                    <div class="text-muted mt-1"
+                         style="font-size:12px;line-height:1.4;">
+                        @log.Description
+                    </div>
+                    @if (!log.IsSuccess &&
+                                        !string.IsNullOrEmpty(log.ErrorMessage))
+                                {
+                                    <div class="text-danger mt-1"
+                                         style="font-size:11px;">
+                                        <i class="bi bi-exclamation-circle me-1">
+                                        </i>
+                                        @log.ErrorMessage
+                                    </div>
+                                }
+                            </div>
+                        </div>
+                    }
+                </div>
+
+                @if (_hasMore)
+                {
+                    <div class="text-center pb-3 border-top pt-3">
+                        <button class="btn btn-sm btn-outline-primary"
+                                @onclick="LoadMore"
+                                disabled="@_loadingMore">
+                            @if (_loadingMore)
+                            {
+                                <span class="spinner-border
+                                                             spinner-border-sm me-2">
+                                </span>
+                            }
+                            Load More
+                        </button>
+                    </div>
+                }
+            }
+        </Body>
+    </DataCard>
+}
+
+<style>
+    .activity-item {
+        display: flex;
+        gap: 16px;
+        padding: 12px 0;
+        border-bottom: 1px solid #f1f5f9;
+    }
+
+        .activity-item:last-child {
+            border-bottom: none;
+        }
+
+    .activity-icon {
+        width: 36px;
+        height: 36px;
+        border-radius: 10px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 15px;
+        flex-shrink: 0;
+    }
+
+    .activity-success {
+        background: rgba(16,185,129,0.1);
+        color: #10b981;
+    }
+
+    .activity-failed {
+        background: rgba(239,68,68,0.1);
+        color: #ef4444;
+    }
+
+    .activity-content {
+        flex: 1;
+        min-width: 0;
+    }
+</style>
+
+@code {
+    // ── LOCAL MODEL ───────────────────────────────
+    private class ActivityLogItem
+    {
+        public string Id { get; set; } = string.Empty;
+        public string? UserName { get; set; }
+        public string? UserRole { get; set; }
+        public string Action { get; set; } = string.Empty;
+        public string Module { get; set; } = string.Empty;
+        public string Description { get; set; } = string.Empty;
+        public bool IsSuccess { get; set; }
+        public string? ErrorMessage { get; set; }
+        public DateTime Timestamp { get; set; }
+    }
+
+    // ── STATE ─────────────────────────────────────
+    private bool _isLoading = true;
+    private bool _loadingMore = false;
+    private bool _hasMore = false;
+    private int _limit = 30;
+    private List<ActivityLogItem> _logs = new();
+
+    private int _successCount => _logs.Count(l => l.IsSuccess);
+    private int _failedCount => _logs.Count(l => !l.IsSuccess);
+
+    // ── LIFECYCLE ─────────────────────────────────
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadLogsAsync();
+    }
+
+    // ── LOAD ──────────────────────────────────────
+    private async Task LoadLogsAsync()
+    {
+        _isLoading = true;
+        try
+        {
+            var result = await HttpService
+                .GetAsync<List<ActivityLogItem>>(
+                    $"logs/my-activity?limit={_limit}");
+
+            if (result.Success && result.Data != null)
+            {
+                _logs = result.Data;
+                _hasMore = _logs.Count == _limit;
+            }
+        }
+        catch (Exception) { }
+        finally
+        {
+            _isLoading = false;
+        }
+    }
+
+    private async Task LoadMore()
+    {
+        _loadingMore = true;
+        _limit += 30;
+        try
+        {
+            var result = await HttpService
+                .GetAsync<List<ActivityLogItem>>(
+                    $"logs/my-activity?limit={_limit}");
+
+            if (result.Success && result.Data != null)
+            {
+                _logs = result.Data;
+                _hasMore = _logs.Count == _limit;
+            }
+        }
+        catch (Exception) { }
+        finally
+        {
+            _loadingMore = false;
+        }
+    }
+
+    // ── ICON MAPPING ──────────────────────────────
+    private static string GetActionIcon(string action)
+    {
+        if (action.Contains("Login")) return "bi-box-arrow-in-right";
+        if (action.Contains("Logout")) return "bi-box-arrow-right";
+        if (action.Contains("Register")) return "bi-person-plus";
+        if (action.Contains("Task")) return "bi-check2-square";
+        if (action.Contains("Sale")) return "bi-cart";
+        if (action.Contains("Employee")) return "bi-person";
+        if (action.Contains("Feedback")) return "bi-chat-dots";
+        return "bi-lightning";
+    }
+}

@@ -1,0 +1,755 @@
+﻿@page "/employees"
+@attribute [Authorize(Roles = "Admin")]
+@inject IEmployeeService EmployeeService
+
+<PageTitle>Employee Management</PageTitle>
+
+<PageHeader Title="Employee Management"
+            Subtitle="Manage staff profiles and departments"
+            Icon="bi-people"
+            ButtonText="Add Employee"
+            ButtonIcon="bi-person-plus"
+            OnButtonClick="OpenCreateModal" />
+
+@* ── ALERTS ── *@
+@if (!string.IsNullOrEmpty(_alertMessage))
+{
+    <AlertMessage Message="@_alertMessage"
+                  Type="@_alertType"
+                  AutoDismissSeconds="4"
+                  OnDismiss="ClearAlert" />
+}
+
+@* ── SEARCH BAR ── *@
+<div class="card mb-3">
+    <div class="card-body py-3 px-4">
+        <div class="row g-2 align-items-center">
+            <div class="col-12 col-md-5">
+                <div class="input-group input-group-sm">
+                    <span class="input-group-text">
+                        <i class="bi bi-search"></i>
+                    </span>
+                    <input type="text"
+                           class="form-control"
+                           placeholder="Search by name or department..."
+                           @bind="_searchText"
+                           @bind:event="oninput"
+                           @onkeyup="OnSearchKeyUp" />
+                </div>
+            </div>
+            <div class="col-6 col-md-3">
+                <select class="form-select form-select-sm"
+                        @onchange="OnDeptFilterChanged">
+                    <option value="">All Departments</option>
+                    @foreach (var dept in _departments)
+                    {
+                        <option value="@dept">@dept</option>
+                    }
+                </select>
+            </div>
+            <div class="col-6 col-md-2">
+                <select class="form-select form-select-sm"
+                        @onchange="OnActiveFilterChanged">
+                    <option value="">All Status</option>
+                    <option value="true">Active</option>
+                    <option value="false">Inactive</option>
+                </select>
+            </div>
+            <div class="col-12 col-md-2 d-flex gap-2">
+                <button class="btn btn-sm btn-outline-secondary w-100"
+                        @onclick="ResetFilters">
+                    <i class="bi bi-x-circle me-1"></i>Reset
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@* ── CONTENT ── *@
+@if (_isLoading)
+{
+    <LoadingSpinner Message="Loading employees..." />
+}
+else if (!_filteredEmployees.Any())
+{
+    <EmptyState Icon="bi-people"
+                Title="No Employees Found"
+                Message="No employees match your current search."
+                ButtonText="Add Employee"
+                ButtonIcon="bi-person-plus"
+                OnButtonClick="OpenCreateModal" />
+}
+else
+{
+    <div class="row g-3 mb-3">
+        <div class="col-12 col-sm-4">
+            <StatCard Title="Total Employees"
+                      Value="@_allEmployees.Count.ToString()"
+                      Icon="bi-people-fill"
+                      GradientClass="bg-gradient-primary"
+                      Subtitle="All staff" />
+        </div>
+        <div class="col-12 col-sm-4">
+            <StatCard Title="Active"
+                      Value="@_activeCount.ToString()"
+                      Icon="bi-person-check"
+                      GradientClass="bg-gradient-success"
+                      Subtitle="Currently active" />
+        </div>
+        <div class="col-12 col-sm-4">
+            <StatCard Title="Inactive"
+                      Value="@_inactiveCount.ToString()"
+                      Icon="bi-person-dash"
+                      GradientClass="bg-gradient-warning"
+                      Subtitle="Deactivated accounts" />
+        </div>
+    </div>
+
+    <DataCard Title="Employees"
+              Icon="bi-people"
+              Badge="@_filteredEmployees.Count.ToString()">
+        <Body>
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th class="em-th">#</th>
+                            <th class="em-th">Employee</th>
+                            <th class="em-th">Department</th>
+                            <th class="em-th">Role</th>
+                            <th class="em-th">Joined</th>
+                            <th class="em-th">Status</th>
+                            <th class="em-th">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @for (int i = 0; i < _filteredEmployees.Count; i++)
+                        {
+                            var emp = _filteredEmployees[i];
+                            <tr class="@(emp.IsActive ? "" : "opacity-60")">
+                                <td class="em-td text-muted"
+                                    style="font-size:12px;">
+                                    #@((_currentPage - 1) * PageSize + i + 1)
+                                </td>
+                                <td class="em-td">
+                                    <div class="d-flex align-items-center gap-3">
+                                        <div class="emp-avatar-lg">
+                                            @((!string.IsNullOrEmpty(emp.Name) ? emp.Name[0].ToString().ToUpper() : "?"))
+                                        </div>
+                                        <div>
+                                            <div class="fw-semibold"
+                                                 style="font-size:13px;">
+                                                @emp.Name
+                                            </div>
+                                            <div class="text-muted"
+                                                 style="font-size:11px;">
+                                                @emp.Email
+                                            </div>
+                                        </div>
+                                    </div>
+                                </td>
+                                <td class="em-td">
+                                    <span class="badge bg-light text-dark border"
+                                          style="font-size:11px;">
+                                        @emp.Department
+                                    </span>
+                                </td>
+                                <td class="em-td">
+                                    <StatusBadge Status="@emp.Role"
+                                                 Type="role" />
+                                </td>
+                                <td class="em-td text-muted"
+                                    style="font-size:12px;">
+                                    @emp.JoiningDate.ToShortDate()
+                                </td>
+                                <td class="em-td">
+                                    @if (emp.IsActive)
+                                    {
+                                        <span class="badge-status badge-completed">
+                                            Active
+                                        </span>
+                                    }
+                                    else
+                                    {
+                                        <span class="badge-status badge-cancelled">
+                                            Inactive
+                                        </span>
+                                    }
+                                </td>
+                                <td class="em-td">
+                                    <div class="d-flex gap-1">
+                                        <ActionButton Icon="bi-pencil"
+                                                      Class="btn-outline-primary"
+                                                      Title="Edit"
+                                                      OnClick="@(() => OpenEditModal(emp))" />
+                                        @if (emp.IsActive)
+                                        {
+                                            <ActionButton Icon="bi-person-slash"
+                                                          Class="btn-outline-warning"
+                                                          Title="Deactivate"
+                                                          OnClick="@(() => ConfirmDeactivate(emp))" />
+                                        }
+                                        <ActionButton Icon="bi-trash"
+                                                      Class="btn-outline-danger"
+                                                      Title="Delete"
+                                                      OnClick="@(() => ConfirmDelete(emp))" />
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+
+            @if (_totalPages > 1)
+            {
+                <div class="d-flex justify-content-between
+                                    align-items-center px-4 py-3 border-top">
+                    <span class="text-muted" style="font-size:13px;">
+                        Page @_currentPage of @_totalPages
+                    </span>
+                    <div class="d-flex gap-2">
+                        <button class="btn btn-sm btn-outline-secondary"
+                                disabled="@(_currentPage <= 1)"
+                                @onclick="PreviousPage">
+                            <i class="bi bi-chevron-left"></i>
+                        </button>
+                        <button class="btn btn-sm btn-outline-secondary"
+                                disabled="@(_currentPage >= _totalPages)"
+                                @onclick="NextPage">
+                            <i class="bi bi-chevron-right"></i>
+                        </button>
+                    </div>
+                </div>
+            }
+        </Body>
+    </DataCard>
+}
+
+@* ── CREATE / EDIT MODAL ── *@
+@if (_showModal)
+{
+    <div class="modal-backdrop fade show" style="z-index:1050;"></div>
+    <div class="modal fade show d-block"
+         style="z-index:1055;" tabindex="-1">
+        <div class="modal-dialog modal-dialog-centered modal-lg">
+            <div class="modal-content border-0 shadow-lg rounded-4">
+
+                <div class="modal-header border-0 pb-0">
+                    <h5 class="modal-title fw-bold">
+                        <i class="bi bi-person me-2 text-primary"></i>
+                        @_modalTitle
+                    </h5>
+                    <button type="button" class="btn-close"
+                            @onclick="CloseModal">
+                    </button>
+                </div>
+
+                <div class="modal-body">
+                    <EditForm Model="_empForm"
+                              OnValidSubmit="SaveEmployeeAsync">
+                        <DataAnnotationsValidator />
+
+                        <div class="row g-3">
+
+                            @* Full Name *@
+                            <div class="col-12 col-md-6">
+                                <label class="form-label fw-semibold">
+                                    Full Name
+                                    <span class="text-danger">*</span>
+                                </label>
+                                <InputText @bind-Value="_empForm.Name"
+                                           class="form-control"
+                                           placeholder="Enter full name" />
+                                <ValidationMessage For="@(() => _empForm.Name)"
+                                                   class="text-danger small" />
+                            </div>
+
+                            @* Email *@
+                            <div class="col-12 col-md-6">
+                                <label class="form-label fw-semibold">
+                                    Email
+                                    <span class="text-danger">*</span>
+                                </label>
+                                <InputText @bind-Value="_empForm.Email"
+                                           class="form-control"
+                                           type="email"
+                                           placeholder="Enter email" />
+                                <ValidationMessage For="@(() => _empForm.Email)"
+                                                   class="text-danger small" />
+                            </div>
+
+                            @* ── PASSWORD (Create mode only) ── *@
+                            @if (!_isEditMode)
+                            {
+                                <div class="col-12">
+                                    <label class="form-label fw-semibold">
+                                        Login Password
+                                        <span class="text-danger">*</span>
+                                    </label>
+                                    <div class="input-group">
+                                        <span class="input-group-text
+                                                             bg-white border-end-0">
+                                            <i class="bi bi-lock text-muted">
+                                            </i>
+                                        </span>
+                                        <input type="@_pwdInputType"
+                                               class="form-control
+                                                              border-start-0
+                                                              border-end-0 ps-0"
+                                               placeholder="Min 8 characters"
+                                               @bind="_empForm.Password"
+                                               @bind:event="oninput" />
+                                        <button type="button"
+                                                class="input-group-text
+                                                               bg-white
+                                                               border-start-0"
+                                                @onclick="TogglePassword">
+                                            <i class="bi @_pwdEyeIcon
+                                                              text-muted"></i>
+                                        </button>
+                                    </div>
+                                    <ValidationMessage For="@(() => _empForm.Password)"
+                                                       class="text-danger small" />
+                                    <div class="text-muted mt-1"
+                                         style="font-size:11px;">
+                                        <i class="bi bi-info-circle me-1"></i>
+                                        Employee will use this password to log in.
+                                    </div>
+                                </div>
+                            }
+
+                            @* Department *@
+                            <div class="col-12 col-md-6">
+                                <label class="form-label fw-semibold">
+                                    Department
+                                    <span class="text-danger">*</span>
+                                </label>
+                                <InputSelect @bind-Value="_empForm.Department"
+                                             class="form-select">
+                                    <option value="">-- Select --</option>
+                                    @foreach (var d in _departments)
+                                    {
+                                        <option value="@d">@d</option>
+                                    }
+                                </InputSelect>
+                                <ValidationMessage For="@(() => _empForm.Department)"
+                                                   class="text-danger small" />
+                            </div>
+
+                            @* Role *@
+                            <div class="col-12 col-md-6">
+                                <label class="form-label fw-semibold">
+                                    Role
+                                    <span class="text-danger">*</span>
+                                </label>
+                                <InputSelect @bind-Value="_empForm.Role"
+                                             class="form-select">
+                                    <option value="">-- Select --</option>
+                                    <option value="Admin">Admin</option>
+                                    <option value="User">User</option>
+                                    <option value="Manager">Manager</option>
+                                    <option value="Staff">Staff</option>
+                                </InputSelect>
+                                <ValidationMessage For="@(() => _empForm.Role)"
+                                                   class="text-danger small" />
+                            </div>
+
+                            @* Joining Date *@
+                            <div class="col-12 col-md-6">
+                                <label class="form-label fw-semibold">
+                                    Joining Date
+                                    <span class="text-danger">*</span>
+                                </label>
+                                <InputDate @bind-Value="_empForm.JoiningDate"
+                                           class="form-control" />
+                                <ValidationMessage For="@(() => _empForm.JoiningDate)"
+                                                   class="text-danger small" />
+                            </div>
+
+                        </div>
+
+                        <div class="d-flex justify-content-end gap-2 mt-4">
+                            <button type="button"
+                                    class="btn btn-light px-4"
+                                    @onclick="CloseModal">
+                                Cancel
+                            </button>
+                            <button type="submit"
+                                    class="btn btn-primary px-4"
+                                    disabled="@_isSaving">
+                                @if (_isSaving)
+                                {
+                                    <span class="spinner-border
+                                                         spinner-border-sm me-2">
+                                    </span>
+                                }
+                                @_saveButtonText
+                            </button>
+                        </div>
+
+                    </EditForm>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@* ── CONFIRM DIALOG ── *@
+<ConfirmDialog @ref="_confirmDialog"
+               Title="@_confirmTitle"
+               Message="@_confirmMessage"
+               ConfirmText="@_confirmText"
+               ConfirmClass="@_confirmClass"
+               Icon="@_confirmIcon"
+               OnConfirm="ExecuteConfirmAction" />
+
+<style>
+    .em-th {
+        font-size: 11px;
+        font-weight: 700;
+        text-transform: uppercase;
+        color: #64748b;
+        padding: 12px 16px;
+        white-space: nowrap;
+    }
+
+    .em-td {
+        padding: 12px 16px;
+    }
+
+    .emp-avatar-lg {
+        width: 38px;
+        height: 38px;
+        border-radius: 10px;
+        background: linear-gradient(135deg, #4f46e5, #7c3aed);
+        color: white;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 15px;
+        font-weight: 700;
+        flex-shrink: 0;
+    }
+
+    .opacity-60 {
+        opacity: 0.6;
+    }
+</style>
+
+@code {
+    // ── STATE ─────────────────────────────────────
+    private bool _isLoading = true;
+    private bool _isSaving = false;
+    private bool _showModal = false;
+    private bool _isEditMode = false;
+    private bool _showPassword = false;
+    private int _editEmpId = 0;
+    private string _alertMessage = string.Empty;
+    private string _alertType = "success";
+    private string _searchText = string.Empty;
+    private string _filterDept = string.Empty;
+    private string _filterActive = string.Empty;
+    private int _currentPage = 1;
+    private int _totalPages = 1;
+    private const int PageSize = 20;
+
+    private List<EmployeeResponse> _allEmployees = new();
+    private List<EmployeeResponse> _filteredEmployees = new();
+    private List<string> _departments = Departments.All;
+    private CreateEmployeeRequest _empForm = new();
+
+    // Confirm dialog
+    private ConfirmDialog? _confirmDialog;
+    private string _confirmTitle = string.Empty;
+    private string _confirmMessage = string.Empty;
+    private string _confirmText = "Confirm";
+    private string _confirmClass = "btn-danger";
+    private string _confirmIcon = "bi-exclamation-triangle";
+    private Func<Task>? _confirmAction;
+
+    // Pre-computed
+    private string _modalTitle = "Add Employee";
+    private string _saveButtonText = "Add Employee";
+    private int _activeCount = 0;
+    private int _inactiveCount = 0;
+
+    // ── PRE-COMPUTED: password eye icon + input type ──
+    // Avoids inline ternary with quotes inside Razor attributes
+    private string _pwdInputType
+        => _showPassword ? "text" : "password";
+
+    private string _pwdEyeIcon
+        => _showPassword ? "bi-eye-slash" : "bi-eye";
+
+    // ── LIFECYCLE ─────────────────────────────────
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadEmployeesAsync();
+    }
+
+    // ── LOAD ──────────────────────────────────────
+    private async Task LoadEmployeesAsync()
+    {
+        _isLoading = true;
+        try
+        {
+            var result = await EmployeeService.GetEmployeesAsync(
+                pageNumber: _currentPage,
+                pageSize: PageSize,
+                search: string.IsNullOrEmpty(_searchText)
+                            ? null : _searchText);
+
+            if (result.Success && result.Data != null)
+            {
+                _allEmployees = result.Data.Items;
+                _totalPages = result.Data.TotalPages;
+                _activeCount = _allEmployees.Count(e => e.IsActive);
+                _inactiveCount = _allEmployees.Count(e => !e.IsActive);
+                ApplyFilters();
+            }
+            else
+            {
+                SetAlert(result.Message, "warning");
+            }
+        }
+        catch (Exception)
+        {
+            SetAlert("Failed to load employees.", "danger");
+        }
+        finally
+        {
+            _isLoading = false;
+        }
+    }
+
+    // ── FILTERS ───────────────────────────────────
+    private void ApplyFilters()
+    {
+        var filtered = _allEmployees.AsEnumerable();
+
+        if (!string.IsNullOrEmpty(_filterDept))
+            filtered = filtered.Where(e => e.Department == _filterDept);
+
+        if (!string.IsNullOrEmpty(_filterActive))
+        {
+            bool isActive = _filterActive == "true";
+            filtered = filtered.Where(e => e.IsActive == isActive);
+        }
+
+        if (!string.IsNullOrEmpty(_searchText))
+        {
+            var term = _searchText.ToLower();
+            filtered = filtered.Where(e =>
+    (e.Name ?? "").ToLower().Contains(term) ||
+    (e.Email ?? "").ToLower().Contains(term) ||
+    (e.Department ?? "").ToLower().Contains(term));
+        }
+
+        _filteredEmployees = filtered.ToList();
+    }
+
+    private void OnDeptFilterChanged(
+        Microsoft.AspNetCore.Components.ChangeEventArgs e)
+    {
+        _filterDept = e.Value?.ToString() ?? string.Empty;
+        ApplyFilters();
+    }
+
+    private void OnActiveFilterChanged(
+        Microsoft.AspNetCore.Components.ChangeEventArgs e)
+    {
+        _filterActive = e.Value?.ToString() ?? string.Empty;
+        ApplyFilters();
+    }
+
+    private async Task OnSearchKeyUp(
+        Microsoft.AspNetCore.Components.Web.KeyboardEventArgs e)
+    {
+        ApplyFilters();
+        if (e.Key == "Enter") await LoadEmployeesAsync();
+    }
+
+    private async Task ResetFilters()
+    {
+        _filterDept = string.Empty;
+        _filterActive = string.Empty;
+        _searchText = string.Empty;
+        _currentPage = 1;
+        await LoadEmployeesAsync();
+    }
+
+    // ── PAGINATION ────────────────────────────────
+    private async Task PreviousPage()
+    {
+        if (_currentPage > 1)
+        {
+            _currentPage--;
+            await LoadEmployeesAsync();
+        }
+    }
+
+    private async Task NextPage()
+    {
+        if (_currentPage < _totalPages)
+        {
+            _currentPage++;
+            await LoadEmployeesAsync();
+        }
+    }
+
+    // ── MODAL ─────────────────────────────────────
+    private void OpenCreateModal()
+    {
+        _isEditMode = false;
+        _editEmpId = 0;
+        _showPassword = false;
+        _modalTitle = "Add New Employee";
+        _saveButtonText = "Add Employee";
+        _empForm = new CreateEmployeeRequest
+        {
+            JoiningDate = DateTime.Today,
+            Role = "User"
+        };
+        _showModal = true;
+    }
+
+    private void OpenEditModal(EmployeeResponse emp)
+    {
+        _isEditMode = true;
+        _editEmpId = emp.EmployeeId;
+        _showPassword = false;
+        _modalTitle = "Edit Employee";
+        _saveButtonText = "Save Changes";
+        _empForm = new CreateEmployeeRequest
+        {
+            Name = emp.Name,
+            Email = emp.Email,
+            Password = "Placeholder1!",  // not sent in edit
+            Department = emp.Department,
+            Role = emp.Role,
+            JoiningDate = emp.JoiningDate
+        };
+        _showModal = true;
+    }
+
+    private void CloseModal()
+    {
+        _showModal = false;
+        _showPassword = false;
+    }
+
+    private void TogglePassword()
+        => _showPassword = !_showPassword;
+
+    // ── SAVE ──────────────────────────────────────
+    private async Task SaveEmployeeAsync()
+    {
+        _isSaving = true;
+        try
+        {
+            ApiResponse<EmployeeResponse> result;
+
+            if (_isEditMode)
+            {
+                var updateReq = new UpdateEmployeeRequest
+                {
+                    Name = _empForm.Name,
+                    Email = _empForm.Email,
+                    Department = _empForm.Department,
+                    Role = _empForm.Role,
+                    JoiningDate = _empForm.JoiningDate
+                };
+                result = await EmployeeService.UpdateEmployeeAsync(
+                    _editEmpId, updateReq);
+            }
+            else
+            {
+                // Password is included in _empForm for Create only
+                result = await EmployeeService.CreateEmployeeAsync(_empForm);
+            }
+
+            if (result.Success)
+            {
+                _showModal = false;
+                var action = _isEditMode ? "updated" : "added";
+                SetAlert("Employee " + action + " successfully.", "success");
+                await LoadEmployeesAsync();
+            }
+            else
+            {
+                SetAlert(result.Message, "danger");
+            }
+        }
+        catch (Exception)
+        {
+            SetAlert("An error occurred. Please try again.", "danger");
+        }
+        finally
+        {
+            _isSaving = false;
+        }
+    }
+
+    // ── CONFIRM ───────────────────────────────────
+    private async Task ConfirmDeactivate(EmployeeResponse emp)
+    {
+        _confirmTitle = "Deactivate Employee";
+        _confirmMessage = "Deactivate " + emp.Name
+                          + "? They will lose system access.";
+        _confirmText = "Deactivate";
+        _confirmClass = "btn-warning";
+        _confirmIcon = "bi-person-slash";
+        _confirmAction = async () =>
+        {
+            var result = await EmployeeService
+                .DeactivateEmployeeAsync(emp.EmployeeId);
+            if (result.Success)
+            {
+                SetAlert(emp.Name + " deactivated.", "success");
+                await LoadEmployeesAsync();
+            }
+            else SetAlert(result.Message, "danger");
+        };
+        if (_confirmDialog != null)
+            await _confirmDialog.ShowAsync();
+    }
+
+    private async Task ConfirmDelete(EmployeeResponse emp)
+    {
+        _confirmTitle = "Delete Employee";
+        _confirmMessage = "Permanently delete " + emp.Name
+                          + "? This cannot be undone.";
+        _confirmText = "Delete";
+        _confirmClass = "btn-danger";
+        _confirmIcon = "bi-trash";
+        _confirmAction = async () =>
+        {
+            var result = await EmployeeService
+                .DeleteEmployeeAsync(emp.EmployeeId);
+            if (result.Success)
+            {
+                SetAlert("Employee deleted successfully.", "success");
+                await LoadEmployeesAsync();
+            }
+            else SetAlert(result.Message, "danger");
+        };
+        if (_confirmDialog != null)
+            await _confirmDialog.ShowAsync();
+    }
+
+    private async Task ExecuteConfirmAction()
+    {
+        if (_confirmAction != null)
+            await _confirmAction();
+    }
+
+    // ── HELPERS ───────────────────────────────────
+    private void SetAlert(string message, string type)
+    {
+        _alertMessage = message;
+        _alertType = type;
+    }
+
+    private void ClearAlert() => _alertMessage = string.Empty;
+}

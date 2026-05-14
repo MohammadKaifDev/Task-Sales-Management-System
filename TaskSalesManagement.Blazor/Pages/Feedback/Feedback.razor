@@ -1,0 +1,1170 @@
+﻿@page "/feedback"
+@attribute [Authorize]
+@inject IFeedbackService FeedbackService
+@inject AppState AppStateService
+
+@* ── CHANGED: required for [SupplyParameterFromQuery] to work ── *@
+@using Microsoft.AspNetCore.WebUtilities
+
+<PageTitle>Feedback</PageTitle>
+
+<PageHeader Title="Feedback"
+            Subtitle="Submit feedback or view all submissions"
+            Icon="bi-chat-dots"
+            ButtonText="Submit Feedback"
+            ButtonIcon="bi-plus-lg"
+            OnButtonClick="@(() => OpenCreateModal())" />
+
+@* ── ALERTS ── *@
+@if (!string.IsNullOrEmpty(_alertMessage))
+{
+    <AlertMessage Message="@_alertMessage"
+                  Type="@_alertType"
+                  AutoDismissSeconds="4"
+                  OnDismiss="ClearAlert" />
+}
+
+@* ── TABS: Admin sees All + Unreviewed, User sees My Feedback ── *@
+<div class="card mb-3">
+    <div class="card-body py-2 px-4">
+        <ul class="nav nav-tabs border-0">
+            @if (AppStateService.IsAdmin)
+            {
+                <li class="nav-item">
+                    <button class="nav-link @(_activeTab == "all" ? "active" : "")"
+                            @onclick='() => SwitchTab("all")'>
+                        <i class="bi bi-list-ul me-1"></i>
+                        All Feedback
+                        @if (_unreviewed > 0)
+                        {
+                            <span class="badge bg-danger rounded-pill ms-1"
+                                  style="font-size:10px;">
+                                @_unreviewed
+                            </span>
+                        }
+                    </button>
+                </li>
+                <li class="nav-item">
+                    <button class="nav-link @(_activeTab == "unreviewed" ? "active" : "")"
+                            @onclick='() => SwitchTab("unreviewed")'>
+                        <i class="bi bi-clock me-1"></i>
+                        Unreviewed
+                    </button>
+                </li>
+            }
+            <li class="nav-item">
+                <button class="nav-link @(_activeTab == "mine" ? "active" : "")"
+                        @onclick='() => SwitchTab("mine")'>
+                    <i class="bi bi-person me-1"></i>
+                    My Feedback
+                </button>
+            </li>
+        </ul>
+    </div>
+</div>
+
+@* ── ADMIN FILTERS (shown only on All tab) ──
+@if (AppStateService.IsAdmin && _activeTab == "all")
+{
+    <div class="card mb-3">
+        <div class="card-body py-3 px-4">
+            <div class="row g-2 align-items-center">
+                <div class="col-12 col-md-3">
+                    <select class="form-select form-select-sm"
+                            @onchange="OnCategoryFilterChanged">
+                        <option value="">All Categories</option>
+                        @foreach (var cat in _categories)
+                        {
+                            <option value="@cat">@cat</option>
+                        }
+                    </select>
+                </div>
+                <div class="col-12 col-md-3">
+                    <select class="form-select form-select-sm"
+                            @onchange="OnReviewedFilterChanged">
+                        <option value="">All Status</option>
+                        <option value="false">Pending Review</option>
+                        <option value="true">Reviewed</option>
+                    </select>
+                </div>
+                <div class="col-12 col-md-2">
+                    <button class="btn btn-sm btn-outline-secondary w-100"
+                            @onclick="ResetFilters">
+                        <i class="bi bi-x-circle me-1"></i>Reset
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+} *@
+
+@* ── CONTENT ── *@
+@if (_isLoading)
+{
+    <LoadingSpinner Message="Loading feedback..." />
+}
+else
+{
+    @* ── ALL FEEDBACK TABLE (Admin) ── *@
+    @if (_activeTab == "all" && AppStateService.IsAdmin)
+    {
+        <DataCard Title="All Feedback"
+                  Icon="bi-chat-dots"
+                  Badge="@_totalCount.ToString()">
+            <Body>
+                @if (!_allFeedback.Any())
+                {
+                    <EmptyState Icon="bi-chat-dots"
+                                Title="No Feedback Found"
+                                Message="No feedback submissions yet." />
+                }
+                else
+                {
+                    <div class="table-responsive">
+                        <table class="table table-hover align-middle mb-0">
+                            <thead class="table-light">
+                                <tr>
+                                    <th class="fb-th">User</th>
+                                    <th class="fb-th">Category</th>
+                                    <th class="fb-th">Subject</th>
+                                    <th class="fb-th">Rating</th>
+                                    <th class="fb-th">Sentiment</th>
+                                    <th class="fb-th">Status</th>
+                                    <th class="fb-th">Date</th>
+                                    <th class="fb-th">Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var fb in _allFeedback)
+                                {
+                                    <tr>
+                                        <td class="fb-td">
+                                            <span class="fw-semibold"
+                                                  style="font-size:13px;">
+                                                @fb.UserName
+                                            </span>
+                                        </td>
+                                        <td class="fb-td">
+                                            <span class="badge bg-light
+                                                                         text-dark border"
+                                                  style="font-size:11px;">
+                                                @fb.Category
+                                            </span>
+                                        </td>
+                                        <td class="fb-td">
+                                            <span style="font-size:13px;">
+                                                @fb.Subject.Truncate(35)
+                                            </span>
+                                        </td>
+                                        <td class="fb-td">
+                                            @if (fb.Rating.HasValue)
+                                            {
+                                                <div class="d-flex gap-1">
+                                                    @for (int s = 1; s <= 5; s++)
+                                                    {
+                                                        var star = s;
+                                                        <i class="bi @(star <= fb.Rating.Value
+                                                                                                                                   ? "bi-star-fill text-warning"
+                                                                                                                                   : "bi-star text-muted")"
+                                   style="font-size:12px;">
+                                </i>
+                                                                }
+                                                </div>
+                                            }
+                                            else
+                                            {
+                                                <span class="text-muted"
+                                                      style="font-size:12px;">
+                                                    —
+                                                </span>
+                                            }
+                                        </td>
+                                        <td class="fb-td">
+                                            <span class="badge-status
+                                                                         @GetSentimentClass(fb.Sentiment)">
+                                                @fb.Sentiment
+                                            </span>
+                                        </td>
+                                        <td class="fb-td">
+                                            @if (fb.IsReviewed)
+                                            {
+                                                <span class="badge-status badge-completed">
+                                                    Reviewed
+                                                </span>
+                                            }
+                                            else
+                                            {
+                                                <span class="badge-status badge-pending">
+                                                    Pending
+                                                </span>
+                                            }
+                                        </td>
+                                        <td class="fb-td text-muted"
+                                            style="font-size:12px;">
+                                            @fb.CreatedDate.ToShortDate()
+                                        </td>
+                                        <td class="fb-td">
+                                            <div class="d-flex gap-1">
+                                                <ActionButton Icon="bi-eye"
+                                                              Class="btn-outline-primary"
+                                                              Title="View"
+                                                              OnClick="@(() => ViewFeedback(fb))" />
+                                                @if (!fb.IsReviewed)
+                                                {
+                                                    <ActionButton Icon="bi-reply"
+                                                                  Class="btn-outline-success"
+                                                                  Title="Respond"
+                                                                  OnClick="@(() => OpenRespondModal(fb))" />
+                                                }
+                                                <ActionButton Icon="bi-trash"
+                                                              Class="btn-outline-danger"
+                                                              Title="Delete"
+                                                              OnClick="@(() => ConfirmDelete(fb))" />
+                                            </div>
+                                        </td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+
+                    @* Pagination *@
+                    @if (_totalPages > 1)
+                    {
+                        <div class="d-flex justify-content-between
+                                                    align-items-center px-4 py-3 border-top">
+                            <span class="text-muted" style="font-size:13px;">
+                                Page @_currentPage of @_totalPages
+                            </span>
+                            <div class="d-flex gap-2">
+                                <button class="btn btn-sm btn-outline-secondary"
+                                        disabled="@(_currentPage <= 1)"
+                                        @onclick="PreviousPage">
+                                    <i class="bi bi-chevron-left"></i>
+                                </button>
+                                <button class="btn btn-sm btn-outline-secondary"
+                                        disabled="@(_currentPage >= _totalPages)"
+                                        @onclick="NextPage">
+                                    <i class="bi bi-chevron-right"></i>
+                                </button>
+                            </div>
+                        </div>
+                    }
+                }
+            </Body>
+        </DataCard>
+    }
+
+    @* ── UNREVIEWED TAB (Admin) ── *@
+    @if (_activeTab == "unreviewed" && AppStateService.IsAdmin)
+    {
+        <DataCard Title="Unreviewed Feedback"
+                  Icon="bi-clock"
+                  Badge="@_unreviewedList.Count.ToString()">
+            <Body>
+                @if (!_unreviewedList.Any())
+                {
+                    <EmptyState Icon="bi-check-circle"
+                                Title="All Caught Up!"
+                                Message="No unreviewed feedback remaining." />
+                }
+                else
+                {
+                    <div class="p-3 d-flex flex-column gap-3">
+                        @foreach (var fb in _unreviewedList)
+                        {
+                            <div class="feedback-card">
+                                <div class="d-flex justify-content-between
+                                                            align-items-start mb-2">
+                                    <div>
+                                        <span class="fw-semibold"
+                                              style="font-size:13px;">
+                                            @fb.UserName
+                                        </span>
+                                        <span class="badge bg-light text-dark
+                                                                     border ms-2"
+                                              style="font-size:11px;">
+                                            @fb.Category
+                                        </span>
+                                    </div>
+                                    <span class="text-muted"
+                                          style="font-size:11px;">
+                                        @fb.CreatedDate.ToRelativeTime()
+                                    </span>
+                                </div>
+                                <div class="fw-semibold mb-1"
+                                     style="font-size:13px;">
+                                    @fb.Subject
+                                </div>
+                                <div class="text-muted mb-3"
+                                     style="font-size:13px;line-height:1.5;">
+                                    @fb.Message.Truncate(200)
+                                </div>
+                                <div class="d-flex gap-2">
+                                    <ActionButton Icon="bi-reply"
+                                                  Text="Respond"
+                                                  Class="btn-outline-success"
+                                                  OnClick="@(() => OpenRespondModal(fb))" />
+                                    <ActionButton Icon="bi-eye"
+                                                  Text="View Full"
+                                                  Class="btn-outline-primary"
+                                                  OnClick="@(() => ViewFeedback(fb))" />
+                                </div>
+                            </div>
+                        }
+                    </div>
+                }
+            </Body>
+        </DataCard>
+    }
+
+    @* ── MY FEEDBACK TAB (All Users) ── *@
+    @if (_activeTab == "mine")
+    {
+        <DataCard Title="My Feedback"
+                  Icon="bi-person-lines-fill"
+                  Badge="@_myFeedback.Count.ToString()">
+            <Body>
+                @if (!_myFeedback.Any())
+                {
+                    <EmptyState Icon="bi-chat-dots"
+                                Title="No Feedback Submitted"
+                                Message="You have not submitted any feedback yet."
+                                ButtonText="Submit Feedback"
+                                ButtonIcon="bi-plus-lg"
+                                OnButtonClick="@(() => OpenCreateModal())" />
+                }
+                else
+                {
+                    <div class="p-3 d-flex flex-column gap-3">
+                        @foreach (var fb in _myFeedback)
+                        {
+                            <div class="feedback-card">
+                                <div class="d-flex justify-content-between
+                                                            align-items-start mb-2">
+                                    <div class="d-flex align-items-center gap-2">
+                                        <span class="badge bg-light text-dark border"
+                                              style="font-size:11px;">
+                                            @fb.Category
+                                        </span>
+                                        @if (fb.Rating.HasValue)
+                                        {
+                                            <div class="d-flex gap-1">
+                                                @for (int s = 1; s <= 5; s++)
+                                                {
+                                                    var star = s;
+                                                    <i class="bi @(star <= fb.Rating.Value
+                                                                                                                           ? "bi-star-fill text-warning"
+                                                                                                                           : "bi-star text-muted")"
+                               style="font-size:11px;">
+                            </i>
+                                                        }
+                                            </div>
+                                        }
+                                    </div>
+                                    <span class="text-muted"
+                                          style="font-size:11px;">
+                                        @fb.CreatedDate.ToRelativeTime()
+                                    </span>
+                                </div>
+
+                                <div class="fw-semibold mb-1"
+                                     style="font-size:13px;">
+                                    @fb.Subject
+                                </div>
+                                <div class="text-muted mb-2"
+                                     style="font-size:13px;line-height:1.5;">
+                                    @fb.Message.Truncate(200)
+                                </div>
+
+                                @* Admin Response *@
+                                @if (fb.IsReviewed &&
+                                                !string.IsNullOrEmpty(fb.AdminResponse))
+                                {
+                                    <div class="admin-response">
+                                        <div class="d-flex align-items-center
+                                                                        gap-2 mb-1">
+                                            <i class="bi bi-shield-check
+                                                                           text-success"
+                                               style="font-size:12px;">
+                                            </i>
+                                            <span class="fw-semibold text-success"
+                                                  style="font-size:12px;">
+                                                Admin Response
+                                            </span>
+                                            <span class="text-muted"
+                                                  style="font-size:11px;">
+                                                @fb.ReviewedAt?.ToShortDate()
+                                            </span>
+                                        </div>
+                                        <div style="font-size:13px;">
+                                            @fb.AdminResponse
+                                        </div>
+                                    </div>
+                                }
+                                else if (!fb.IsReviewed)
+                                {
+                                    <span class="badge-status badge-pending">
+                                        Awaiting Review
+                                    </span>
+                                }
+                            </div>
+                        }
+                    </div>
+                }
+            </Body>
+        </DataCard>
+    }
+}
+
+@* ── CREATE FEEDBACK MODAL ── *@
+@if (_showCreateModal)
+{
+    <div class="modal-backdrop fade show" style="z-index:1050;"></div>
+    <div class="modal fade show d-block"
+         style="z-index:1055;" tabindex="-1">
+        <div class="modal-dialog modal-dialog-centered modal-lg">
+            <div class="modal-content border-0 shadow-lg rounded-4">
+
+                <div class="modal-header border-0 pb-0">
+                    <h5 class="modal-title fw-bold">
+                        <i class="bi bi-chat-dots me-2 text-primary"></i>
+                        Submit Feedback
+                        @* ── CHANGED: show task context badge when linked ── *@
+                        @if (!string.IsNullOrEmpty(_feedbackForm.RelatedEntityId))
+                        {
+                            <span class="badge bg-primary ms-2"
+                                  style="font-size:11px;font-weight:500;">
+                                Task #@_feedbackForm.RelatedEntityId
+                            </span>
+                        }
+                        @* ── END CHANGED ── *@
+                    </h5>
+                    <button type="button" class="btn-close"
+                            @onclick="CloseCreateModal">
+                    </button>
+                </div>
+
+                <div class="modal-body">
+                    <EditForm Model="_feedbackForm"
+                              OnValidSubmit="SubmitFeedbackAsync">
+                        <DataAnnotationsValidator />
+
+                        <div class="row g-3">
+
+                            @* <div class="col-12 col-md-6">
+                                <label class="form-label fw-semibold">
+                                    Category
+                                    <span class="text-danger">*</span>
+                                </label>
+                                <InputSelect @bind-Value="_feedbackForm.Category"
+                                             class="form-select">
+                                    @foreach (var cat in _categories)
+                                    {
+                                        <option value="@cat">@cat</option>
+                                    }
+                                </InputSelect>
+                                <ValidationMessage For="@(() => _feedbackForm.Category)"
+                                                   class="text-danger small" />
+                            </div> *@
+
+                            <div class="col-12 col-md-6">
+                                <label class="form-label fw-semibold">
+                                    Rating (optional)
+                                </label>
+                                <div class="d-flex gap-2 mt-1">
+                                    @for (int r = 1; r <= 5; r++)
+                                    {
+                                        var ratingVal = r;
+                                        <button type="button"
+                                                class="btn btn-sm p-1 border-0"
+                                                @onclick="@(() => SetRating(ratingVal))">
+                                            <i class="bi @(_feedbackForm.Rating.HasValue
+                                                                                                          && ratingVal <= _feedbackForm.Rating.Value
+                                                                                                          ? "bi-star-fill text-warning"
+                                                                                                          : "bi-star text-muted")"
+                                       style="font-size:22px;">
+                                    </i>
+                                </button>
+                                                                }
+                                    @if (_feedbackForm.Rating.HasValue)
+                                    {
+                                        <button type="button"
+                                                class="btn btn-sm btn-link
+                                                               text-muted p-0 ms-1"
+                                                @onclick="ClearRating">
+                                            <i class="bi bi-x-circle"></i>
+                                        </button>
+                                    }
+                                </div>
+                            </div>
+
+                            <div class="col-12">
+                                <label class="form-label fw-semibold">
+                                    Subject
+                                    <span class="text-danger">*</span>
+                                </label>
+                                <InputText @bind-Value="_feedbackForm.Subject"
+                                           class="form-control"
+                                           placeholder="Brief subject line" />
+                                <ValidationMessage For="@(() => _feedbackForm.Subject)"
+                                                   class="text-danger small" />
+                            </div>
+
+                            <div class="col-12">
+                                <label class="form-label fw-semibold">
+                                    Message
+                                    <span class="text-danger">*</span>
+                                </label>
+                                <InputTextArea @bind-Value="_feedbackForm.Message"
+                                               class="form-control"
+                                               rows="4"
+                                               placeholder="Describe your feedback in detail..." />
+                                <div class="d-flex justify-content-between mt-1">
+                                    <ValidationMessage For="@(() => _feedbackForm.Message)"
+                                                       class="text-danger small" />
+                                    <span class="text-muted"
+                                          style="font-size:11px;">
+                                        @(_feedbackForm.Message?.Length ?? 0)/2000
+                                    </span>
+                                </div>
+                            </div>
+
+                        </div>
+
+                        <div class="d-flex justify-content-end gap-2 mt-4">
+                            <button type="button"
+                                    class="btn btn-light px-4"
+                                    @onclick="CloseCreateModal">
+                                Cancel
+                            </button>
+                            <button type="submit"
+                                    class="btn btn-primary px-4"
+                                    disabled="@_isSaving">
+                                @if (_isSaving)
+                                {
+                                    <span class="spinner-border
+                                                         spinner-border-sm me-2">
+                                    </span>
+                                }
+                                <i class="bi bi-send me-1"></i>
+                                Submit Feedback
+                            </button>
+                        </div>
+                    </EditForm>
+                </div>
+
+            </div>
+        </div>
+    </div>
+}
+
+@* ── VIEW FEEDBACK MODAL ── *@
+@if (_showViewModal && _selectedFeedback != null)
+{
+    <div class="modal-backdrop fade show" style="z-index:1050;"></div>
+    <div class="modal fade show d-block"
+         style="z-index:1055;" tabindex="-1">
+        <div class="modal-dialog modal-dialog-centered modal-lg">
+            <div class="modal-content border-0 shadow-lg rounded-4">
+
+                <div class="modal-header border-0 pb-0">
+                    <h5 class="modal-title fw-bold">
+                        <i class="bi bi-chat-text me-2 text-primary"></i>
+                        Feedback Details
+                    </h5>
+                    <button type="button" class="btn-close"
+                            @onclick="CloseViewModal">
+                    </button>
+                </div>
+
+                <div class="modal-body">
+                    <div class="row g-3">
+                        <div class="col-6">
+                            <div class="detail-label">Submitted By</div>
+                            <div class="detail-value">
+                                @_selectedFeedback.UserName
+                            </div>
+                        </div>
+                        <div class="col-6">
+                            <div class="detail-label">Date</div>
+                            <div class="detail-value">
+                                @_selectedFeedback.CreatedDate.ToShortDate()
+                            </div>
+                        </div>
+                        <div class="col-6">
+                            <div class="detail-label">Category</div>
+                            <div class="detail-value">
+                                @_selectedFeedback.Category
+                            </div>
+                        </div>
+                        <div class="col-6">
+                            <div class="detail-label">Sentiment</div>
+                            <div class="detail-value">
+                                <span class="badge-status
+                                          @GetSentimentClass(_selectedFeedback.Sentiment)">
+                                    @_selectedFeedback.Sentiment
+                                </span>
+                            </div>
+                        </div>
+                        @if (_selectedFeedback.Rating.HasValue)
+                        {
+                            <div class="col-12">
+                                <div class="detail-label">Rating</div>
+                                <div class="d-flex gap-1 mt-1">
+                                    @for (int s = 1; s <= 5; s++)
+                                    {
+                                        var star = s;
+                                        <i class="bi @(star <= _selectedFeedback.Rating.Value
+                                                                                                   ? "bi-star-fill text-warning"
+                                                                                                   : "bi-star text-muted")"
+                               style="font-size:18px;">
+                            </i>
+                                                        }
+                                </div>
+                            </div>
+                        }
+                        <div class="col-12">
+                            <div class="detail-label">Subject</div>
+                            <div class="detail-value fw-semibold">
+                                @_selectedFeedback.Subject
+                            </div>
+                        </div>
+                        <div class="col-12">
+                            <div class="detail-label">Message</div>
+                            <div class="p-3 bg-light rounded-3"
+                                 style="font-size:13px;line-height:1.6;">
+                                @_selectedFeedback.Message
+                            </div>
+                        </div>
+
+                        @* Admin Response Section *@
+                        @if (_selectedFeedback.IsReviewed &&
+                                            !string.IsNullOrEmpty(_selectedFeedback.AdminResponse))
+                        {
+                            <div class="col-12">
+                                <div class="admin-response">
+                                    <div class="d-flex align-items-center
+                                                        gap-2 mb-2">
+                                        <i class="bi bi-shield-check text-success"></i>
+                                        <span class="fw-semibold text-success">
+                                            Admin Response
+                                        </span>
+                                        <span class="text-muted"
+                                              style="font-size:12px;">
+                                            @_selectedFeedback.ReviewedAt?.ToShortDate()
+                                        </span>
+                                    </div>
+                                    <div style="font-size:13px;">
+                                        @_selectedFeedback.AdminResponse
+                                    </div>
+                                </div>
+                            </div>
+                        }
+                        else if (AppStateService.IsAdmin && !_selectedFeedback.IsReviewed)
+                        {
+                            <div class="col-12">
+                                <button class="btn btn-success w-100"
+                                        @onclick="() => OpenRespondModal(_selectedFeedback)">
+                                    <i class="bi bi-reply me-2"></i>
+                                    Respond to This Feedback
+                                </button>
+                            </div>
+                        }
+                    </div>
+                </div>
+
+                <div class="modal-footer border-0 pt-0">
+                    <button type="button"
+                            class="btn btn-light px-4"
+                            @onclick="CloseViewModal">
+                        Close
+                    </button>
+                </div>
+
+            </div>
+        </div>
+    </div>
+}
+
+@* ── RESPOND MODAL (Admin) ── *@
+@if (_showRespondModal && _selectedFeedback != null)
+{
+    <div class="modal-backdrop fade show" style="z-index:1060;"></div>
+    <div class="modal fade show d-block"
+         style="z-index:1065;" tabindex="-1">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content border-0 shadow-lg rounded-4">
+
+                <div class="modal-header border-0 pb-0">
+                    <h5 class="modal-title fw-bold">
+                        <i class="bi bi-reply me-2 text-success"></i>
+                        Respond to Feedback
+                    </h5>
+                    <button type="button" class="btn-close"
+                            @onclick="CloseRespondModal">
+                    </button>
+                </div>
+
+                <div class="modal-body">
+                    <div class="p-3 bg-light rounded-3 mb-3">
+                        <div class="fw-semibold mb-1"
+                             style="font-size:13px;">
+                            @_selectedFeedback.Subject
+                        </div>
+                        <div class="text-muted"
+                             style="font-size:12px;">
+                            @_selectedFeedback.Message.Truncate(100)
+                        </div>
+                    </div>
+
+                    <label class="form-label fw-semibold">
+                        Your Response
+                        <span class="text-danger">*</span>
+                    </label>
+                    <textarea class="form-control"
+                              rows="4"
+                              placeholder="Write your response..."
+                              @bind="_adminResponse">
+                        </textarea>
+                    @if (_responseError)
+                    {
+                        <div class="text-danger small mt-1">
+                            Response cannot be empty.
+                        </div>
+                    }
+                </div>
+
+                <div class="modal-footer border-0 pt-0 gap-2">
+                    <button type="button"
+                            class="btn btn-light px-4"
+                            @onclick="CloseRespondModal">
+                        Cancel
+                    </button>
+                    <button type="button"
+                            class="btn btn-success px-4"
+                            disabled="@_isSaving"
+                            @onclick="SubmitResponseAsync">
+                        @if (_isSaving)
+                        {
+                            <span class="spinner-border
+                                                 spinner-border-sm me-2">
+                            </span>
+                        }
+                        <i class="bi bi-send me-1"></i>
+                        Send Response
+                    </button>
+                </div>
+
+            </div>
+        </div>
+    </div>
+}
+
+@* ── CONFIRM DELETE ── *@
+<ConfirmDialog @ref="_confirmDialog"
+               Title="Delete Feedback"
+               Message="@_deleteMessage"
+               ConfirmText="Delete"
+               ConfirmClass="btn-danger"
+               Icon="bi-trash"
+               OnConfirm="DeleteFeedbackAsync" />
+
+<style>
+    .fb-th {
+        font-size: 11px;
+        font-weight: 700;
+        text-transform: uppercase;
+        color: #64748b;
+        padding: 12px 16px;
+        white-space: nowrap;
+    }
+
+    .fb-td {
+        padding: 12px 16px;
+    }
+
+    .feedback-card {
+        background: #f8fafc;
+        border: 1px solid #e2e8f0;
+        border-radius: 12px;
+        padding: 16px;
+    }
+
+    .admin-response {
+        background: #f0fdf4;
+        border: 1px solid #bbf7d0;
+        border-radius: 10px;
+        padding: 12px 14px;
+        margin-top: 8px;
+    }
+
+    .detail-label {
+        font-size: 11px;
+        font-weight: 700;
+        text-transform: uppercase;
+        color: #94a3b8;
+        letter-spacing: 0.5px;
+        margin-bottom: 4px;
+    }
+
+    .detail-value {
+        font-size: 13px;
+        color: #1e293b;
+        font-weight: 500;
+    }
+</style>
+
+@code {
+    // ── STATE ─────────────────────────────────────
+    private bool _isLoading = true;
+    private bool _isSaving = false;
+    private bool _showCreateModal = false;
+    private bool _showViewModal = false;
+    private bool _showRespondModal = false;
+    private bool _responseError = false;
+    private string _activeTab = "all";
+    private string _alertMessage = string.Empty;
+    private string _alertType = "success";
+    private string _filterCategory = string.Empty;
+    private string _filterReviewed = string.Empty;
+    private string _adminResponse = string.Empty;
+    private string _deleteMessage = string.Empty;
+    private int _currentPage = 1;
+    private int _totalPages = 1;
+    private int _totalCount = 0;
+    private int _unreviewed = 0;
+    private const int PageSize = 15;
+
+    private List<FeedbackResponse> _allFeedback = new();
+    private List<FeedbackResponse> _unreviewedList = new();
+    private List<FeedbackResponse> _myFeedback = new();
+    private FeedbackResponse? _selectedFeedback;
+    private FeedbackResponse? _feedbackToDelete;
+    private ConfirmDialog? _confirmDialog;
+
+    private CreateFeedbackRequest _feedbackForm = new();
+    private List<string> _categories = FeedbackCategories.All;
+
+    // ── CHANGED: query parameter from /feedback?taskId=... ──
+    [SupplyParameterFromQuery(Name = "taskId")]
+    public string? TaskId { get; set; }
+    // ── END CHANGED ──
+
+    // ── LIFECYCLE ─────────────────────────────────
+    protected override async Task OnInitializedAsync()
+    {
+        _activeTab = AppStateService.IsAdmin ? "all" : "mine";
+        await LoadDataAsync();
+
+        // ── CHANGED: auto-open modal when arriving from task completion ──
+        if (!string.IsNullOrEmpty(TaskId))
+            OpenCreateModal(entityType: "Task", entityId: TaskId);
+        // ── END CHANGED ──
+    }
+
+    // ── LOAD ──────────────────────────────────────
+    private async Task LoadDataAsync()
+    {
+        _isLoading = true;
+        try
+        {
+            if (AppStateService.IsAdmin)
+            {
+                await Task.WhenAll(
+                    LoadAllFeedbackAsync(),
+                    LoadUnreviewedAsync());
+            }
+            else
+            {
+                await LoadMyFeedbackAsync();
+            }
+        }
+        finally
+        {
+            _isLoading = false;
+        }
+    }
+
+    private async Task LoadAllFeedbackAsync()
+    {
+        var result = await FeedbackService.GetAllFeedbackAsync(
+            pageNumber: _currentPage,
+            pageSize: PageSize,
+            category: string.IsNullOrEmpty(_filterCategory)
+                            ? null : _filterCategory,
+            isReviewed: string.IsNullOrEmpty(_filterReviewed)
+                            ? null
+                            : bool.Parse(_filterReviewed));
+
+        if (result.Success && result.Data != null)
+        {
+            _allFeedback = result.Data.Items;
+            _totalCount = result.Data.TotalCount;
+            _totalPages = result.Data.TotalPages;
+        }
+    }
+
+    private async Task LoadUnreviewedAsync()
+    {
+        var result = await FeedbackService.GetUnreviewedFeedbackAsync();
+        if (result.Success && result.Data != null)
+        {
+            _unreviewedList = result.Data;
+            _unreviewed = _unreviewedList.Count;
+        }
+    }
+
+    private async Task LoadMyFeedbackAsync()
+    {
+        var result = await FeedbackService.GetMyFeedbackAsync();
+        if (result.Success && result.Data != null)
+            _myFeedback = result.Data;
+    }
+
+    // ── TAB SWITCH ────────────────────────────────
+    private async Task SwitchTab(string tab)
+    {
+        _activeTab = tab;
+        _currentPage = 1;
+        _isLoading = true;
+        StateHasChanged();
+
+        if (tab == "all") await LoadAllFeedbackAsync();
+        else if (tab == "unreviewed") await LoadUnreviewedAsync();
+        else if (tab == "mine") await LoadMyFeedbackAsync();
+
+        _isLoading = false;
+    }
+
+    // ── FILTERS ───────────────────────────────────
+    private async Task OnCategoryFilterChanged(
+        Microsoft.AspNetCore.Components.ChangeEventArgs e)
+    {
+        _filterCategory = e.Value?.ToString() ?? string.Empty;
+        _currentPage = 1;
+        _isLoading = true;
+        StateHasChanged();
+        await LoadAllFeedbackAsync();
+        _isLoading = false;
+    }
+
+    private async Task OnReviewedFilterChanged(
+        Microsoft.AspNetCore.Components.ChangeEventArgs e)
+    {
+        _filterReviewed = e.Value?.ToString() ?? string.Empty;
+        _currentPage = 1;
+        _isLoading = true;
+        StateHasChanged();
+        await LoadAllFeedbackAsync();
+        _isLoading = false;
+    }
+
+    private async Task ResetFilters()
+    {
+        _filterCategory = string.Empty;
+        _filterReviewed = string.Empty;
+        _currentPage = 1;
+        _isLoading = true;
+        StateHasChanged();
+        await LoadAllFeedbackAsync();
+        _isLoading = false;
+    }
+
+    // ── PAGINATION ────────────────────────────────
+    private async Task PreviousPage()
+    {
+        if (_currentPage > 1)
+        {
+            _currentPage--;
+            _isLoading = true;
+            StateHasChanged();
+            await LoadAllFeedbackAsync();
+            _isLoading = false;
+        }
+    }
+
+    private async Task NextPage()
+    {
+        if (_currentPage < _totalPages)
+        {
+            _currentPage++;
+            _isLoading = true;
+            StateHasChanged();
+            await LoadAllFeedbackAsync();
+            _isLoading = false;
+        }
+    }
+
+    // ── MODAL OPEN/CLOSE ──────────────────────────
+
+    // ── CHANGED: overloaded signature — entityType/entityId are optional ──
+    // Normal "Submit Feedback" button calls: OpenCreateModal()
+    // Task-completion flow calls:            OpenCreateModal("Task", "42")
+    private void OpenCreateModal(
+        string entityType = "",
+        string entityId = "")
+    {
+        _feedbackForm = new CreateFeedbackRequest
+        {
+            // Pre-select "Task" category when coming from a task, else "General"
+            Category = string.IsNullOrEmpty(entityType) ? "General" : entityType,
+            RelatedEntityType = entityType,
+            RelatedEntityId = entityId
+        };
+        _showCreateModal = true;
+    }
+    // ── END CHANGED ──
+
+    private void CloseCreateModal() => _showCreateModal = false;
+
+    private void ViewFeedback(FeedbackResponse fb)
+    {
+        _selectedFeedback = fb;
+        _showViewModal = true;
+    }
+
+    private void CloseViewModal()
+    {
+        _showViewModal = false;
+        _selectedFeedback = null;
+    }
+
+    private void OpenRespondModal(FeedbackResponse fb)
+    {
+        _selectedFeedback = fb;
+        _adminResponse = string.Empty;
+        _responseError = false;
+        _showViewModal = false;
+        _showRespondModal = true;
+    }
+
+    private void CloseRespondModal()
+    {
+        _showRespondModal = false;
+        _adminResponse = string.Empty;
+    }
+
+    // ── SUBMIT FEEDBACK ───────────────────────────
+    private async Task SubmitFeedbackAsync()
+    {
+        _isSaving = true;
+        try
+        {
+            var result = await FeedbackService
+                .CreateFeedbackAsync(_feedbackForm);
+
+            if (result.Success)
+            {
+                _showCreateModal = false;
+                SetAlert("Feedback submitted successfully.", "success");
+                await LoadDataAsync();
+            }
+            else
+            {
+                SetAlert(result.Message, "danger");
+            }
+        }
+        catch (Exception)
+        {
+            SetAlert("Failed to submit feedback.", "danger");
+        }
+        finally
+        {
+            _isSaving = false;
+        }
+    }
+
+    // ── SUBMIT RESPONSE (Admin) ───────────────────
+    private async Task SubmitResponseAsync()
+    {
+        if (string.IsNullOrWhiteSpace(_adminResponse))
+        {
+            _responseError = true;
+            return;
+        }
+
+        if (_selectedFeedback == null) return;
+
+        _isSaving = true;
+        try
+        {
+            var result = await FeedbackService.RespondToFeedbackAsync(
+                _selectedFeedback.Id, _adminResponse);
+
+            if (result.Success)
+            {
+                _showRespondModal = false;
+                SetAlert("Response sent successfully.", "success");
+                await LoadDataAsync();
+            }
+            else
+            {
+                SetAlert(result.Message, "danger");
+            }
+        }
+        catch (Exception)
+        {
+            SetAlert("Failed to send response.", "danger");
+        }
+        finally
+        {
+            _isSaving = false;
+        }
+    }
+
+    // ── CONFIRM + DELETE ──────────────────────────
+    private async Task ConfirmDelete(FeedbackResponse fb)
+    {
+        _feedbackToDelete = fb;
+        _deleteMessage = "Delete feedback from " + fb.UserName
+                            + "? This cannot be undone.";
+
+        if (_confirmDialog != null)
+            await _confirmDialog.ShowAsync();
+    }
+
+    private async Task DeleteFeedbackAsync()
+    {
+        if (_feedbackToDelete == null) return;
+
+        var result = await FeedbackService
+            .DeleteFeedbackAsync(_feedbackToDelete.Id);
+
+        if (result.Success)
+        {
+            SetAlert("Feedback deleted.", "success");
+            await LoadDataAsync();
+        }
+        else
+        {
+            SetAlert(result.Message, "danger");
+        }
+
+        _feedbackToDelete = null;
+    }
+
+    // ── RATING HELPERS ────────────────────────────
+    private void SetRating(int value)
+        => _feedbackForm.Rating = value;
+
+    private void ClearRating()
+        => _feedbackForm.Rating = null;
+
+    // ── SENTIMENT CSS ─────────────────────────────
+    private static string GetSentimentClass(string sentiment)
+    {
+        if (sentiment == "Positive") return "badge-completed";
+        if (sentiment == "Negative") return "badge-cancelled";
+        return "badge-pending";
+    }
+
+    // ── ALERT HELPERS ─────────────────────────────
+    private void SetAlert(string message, string type)
+    {
+        _alertMessage = message;
+        _alertType = type;
+    }
+
+    private void ClearAlert() => _alertMessage = string.Empty;
+}

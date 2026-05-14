@@ -1,0 +1,61 @@
+﻿@* Core .NET *@
+@using System.Net.Http
+@using System.Net.Http.Json
+@using System.Text.Json
+@using System.ComponentModel.DataAnnotations
+
+@* Blazor core *@
+@using Microsoft.AspNetCore.Components
+@using Microsoft.AspNetCore.Components.Forms
+@using Microsoft.AspNetCore.Components.Routing
+@using Microsoft.AspNetCore.Components.Web
+@using Microsoft.AspNetCore.Components.Web.Virtualization
+@using Microsoft.AspNetCore.Components.Server.ProtectedBrowserStorage
+@using Microsoft.AspNetCore.Authorization
+@using Microsoft.JSInterop
+@using Microsoft.Extensions.Options
+
+@* Syncfusion Blazor *@
+@using Syncfusion.Blazor
+@using Syncfusion.Blazor.Grids
+@using Syncfusion.Blazor.Charts
+@using Syncfusion.Blazor.Schedule
+@using Syncfusion.Blazor.Diagram
+@using Syncfusion.Blazor.Buttons
+@using Syncfusion.Blazor.Inputs
+@using Syncfusion.Blazor.DropDowns
+@using Syncfusion.Blazor.Navigations
+@using Syncfusion.Blazor.Popups
+@using Syncfusion.Blazor.Notifications
+@using Syncfusion.Blazor.Spinner
+
+@* Application namespaces *@
+@using TaskSalesManagement.Blazor.Configuration
+@using TaskSalesManagement.Blazor.Models.Common
+@using TaskSalesManagement.Blazor.Models.Auth
+@using TaskSalesManagement.Blazor.Models.Tasks
+@using TaskSalesManagement.Blazor.Models.Employees
+@using TaskSalesManagement.Blazor.Models.Sales
+@using TaskSalesManagement.Blazor.Models.Feedback
+@using TaskSalesManagement.Blazor.Models.Dashboard
+@using TaskSalesManagement.Blazor.State
+@using TaskSalesManagement.Blazor.Services.Interfaces
+@using TaskSalesManagement.Blazor.Helpers
+
+@* Layout, Shared, UI, Charts component namespaces *@
+@using TaskSalesManagement.Blazor.Layout
+@using TaskSalesManagement.Blazor.Components.Shared
+@using TaskSalesManagement.Blazor.Components.UI
+@using TaskSalesManagement.Blazor.Components.Charts
+@* Add these lines to the end of your existing _Imports.razor *@
+
+@* Pages namespaces - needed for layout references *@
+@using TaskSalesManagement.Blazor.Pages.Auth
+
+@* Logs and Scheduler page models *@
+@using TaskSalesManagement.Blazor.Pages.Logs
+@using TaskSalesManagement.Blazor.Pages.Scheduler
+@using TaskSalesManagement.Blazor.Pages.Feedback
+
+@using Syncfusion.Blazor.ProgressBar
+@using Syncfusion.Blazor.Charts.Sparkline

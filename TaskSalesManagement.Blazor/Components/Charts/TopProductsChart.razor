@@ -1,0 +1,123 @@
+﻿@if (_chartData.Any())
+{
+    <SfChart Background="transparent" Height="280px">
+
+        <ChartArea>
+            <ChartAreaBorder Width="0" />
+        </ChartArea>
+
+        <ChartPrimaryXAxis
+            ValueType="Syncfusion.Blazor.Charts.ValueType.Category"
+            EdgeLabelPlacement="EdgeLabelPlacement.Shift">
+            <ChartAxisMajorGridLines Width="0" />
+            <ChartAxisLabelStyle Color="#1e293b"
+                                 Size="11px"
+                                 FontWeight="500" />
+            <ChartAxisLineStyle Width="0" />
+        </ChartPrimaryXAxis>
+
+        <ChartPrimaryYAxis
+            LabelFormat="&#8377;{value}"
+            EdgeLabelPlacement="EdgeLabelPlacement.Shift">
+            <ChartAxisMajorGridLines Color="#f1f5f9" Width="1" />
+            <ChartAxisLabelStyle Color="#94a3b8" Size="11px" />
+            <ChartAxisLineStyle Width="0" />
+        </ChartPrimaryYAxis>
+
+        <ChartTooltipSettings Enable="true"
+            Format="&lt;b&gt;${point.x}&lt;/b&gt;&lt;br/&gt;Revenue: &#8377;${point.y}" />
+
+        <ChartLegendSettings Visible="false" />
+
+        <ChartSeriesCollection>
+            <ChartSeries DataSource="@_chartData"
+                         XName="ProductName"
+                         YName="TotalRevenue"
+                         Name="Revenue"
+                         Type="ChartSeriesType.Bar"
+                         ColumnSpacing="0.3"
+                         Fill="#4f46e5"
+                         Opacity="0.9">
+                <ChartSeriesAnimation Enable="true" Duration="800" />
+            </ChartSeries>
+        </ChartSeriesCollection>
+
+    </SfChart>
+
+    <div class="mt-3">
+        @for (int i = 0; i < _chartData.Count; i++)
+        {
+            var item     = _chartData[i];
+            var rank     = i + 1;
+            var barColor = GetBarColor(i);
+            double pct   = _maxRevenue > 0
+                ? (double)item.TotalRevenue / (double)_maxRevenue * 100
+                : 0;
+            var pctStr   = pct.ToString("F0") + "%";
+
+            <div class="d-flex align-items-center gap-3 mb-2">
+                <span class="fw-bold text-muted"
+                      style="width:20px;font-size:12px;">
+                    #@rank
+                </span>
+                <span class="flex-grow-1"
+                      style="font-size:13px;font-weight:500;
+                             min-width:0;overflow:hidden;
+                             text-overflow:ellipsis;white-space:nowrap;"
+                      title="@item.ProductName">
+                    @item.ProductName.Truncate(20)
+                </span>
+                <div class="bg-light rounded-pill"
+                     style="height:6px;width:80px;flex-shrink:0;">
+                    <div class="rounded-pill"
+                         style="height:6px;
+                                width:@pctStr;
+                                background:@barColor;">
+                    </div>
+                </div>
+                <span class="fw-semibold text-dark"
+                      style="font-size:12px;
+                             min-width:75px;
+                             text-align:right;
+                             flex-shrink:0;">
+                    ₹@item.TotalRevenue.ToString("N0")
+                </span>
+            </div>
+        }
+    </div>
+}
+else
+{
+    <EmptyState Icon="bi-box-seam"
+                Title="No Product Data"
+                Message="No product sales data available." />
+}
+
+@code {
+    [Parameter]
+    public List<TopProduct> Data { get; set; } = new();
+
+    private List<TopProduct> _chartData  = new();
+    private decimal          _maxRevenue = 1;
+
+    protected override void OnParametersSet()
+    {
+        _chartData  = Data
+            .OrderByDescending(x => x.TotalRevenue)
+            .Take(5)
+            .ToList();
+
+        _maxRevenue = _chartData.Any()
+            ? _chartData.Max(x => x.TotalRevenue)
+            : 1;
+    }
+
+    private static string GetBarColor(int index)
+    {
+        if (index == 0) return "#4f46e5";
+        if (index == 1) return "#10b981";
+        if (index == 2) return "#f59e0b";
+        if (index == 3) return "#3b82f6";
+        return "#94a3b8";
+    }
+}

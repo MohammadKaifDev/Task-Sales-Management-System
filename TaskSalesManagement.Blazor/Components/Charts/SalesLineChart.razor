@@ -1,0 +1,113 @@
+﻿@* Components/Charts/SalesLineChart.razor
+   Monthly revenue trend using Syncfusion Line Chart.
+   Receives MonthlySalesSummary list as parameter.
+   Displays revenue curve for the selected year. *@
+
+@if (_chartData.Any())
+{
+    <SfChart Title="Monthly Sales Revenue — _year"
+             Background="transparent"
+             Height="320px">
+
+        <ChartArea>
+            <ChartAreaBorder Width="0" />
+        </ChartArea>
+
+        <ChartPrimaryXAxis ValueType="Syncfusion.Blazor.Charts.ValueType.Category"
+                           EdgeLabelPlacement="EdgeLabelPlacement.Shift">
+            <ChartAxisMajorGridLines Width="0" />
+            <ChartAxisLabelStyle Color="#94a3b8" Size="11px" />
+        </ChartPrimaryXAxis>
+
+        <ChartPrimaryYAxis LabelFormat="₹{value}"
+                           EdgeLabelPlacement="EdgeLabelPlacement.Shift">
+            <ChartAxisMajorGridLines Color="#f1f5f9" Width="1" />
+            <ChartAxisLabelStyle Color="#94a3b8" Size="11px" />
+            <ChartAxisLineStyle Width="0" />
+        </ChartPrimaryYAxis>
+
+        <ChartTooltipSettings Enable="true"
+                              Format="<b>${point.x}</b><br/>Revenue: ₹${point.y}" />
+
+        <ChartLegendSettings Visible="false" />
+
+        <ChartSeriesCollection>
+
+            @* Revenue Area Line *@
+            <ChartSeries DataSource="@_chartData"
+                         XName="MonthName"
+                         YName="TotalRevenue"
+                         Name="Revenue"
+                         Type="ChartSeriesType.SplineArea"
+                         Fill="url(#revenueGradient)"
+                         Opacity="0.3"
+                         Width="2">
+                <ChartSeriesBorder Color="#4f46e5" Width="2.5" />
+                <ChartMarker Visible="true"
+                             Height="7"
+                             Width="7"
+                             Fill="#4f46e5"
+                             Shape="ChartShape.Circle">
+                    <ChartMarkerBorder Color="white" Width="2" />
+                </ChartMarker>
+                <ChartEmptyPointSettings Mode="EmptyPointMode.Average" />
+            </ChartSeries>
+
+        </ChartSeriesCollection>
+
+        <ChartCrosshairSettings Enable="true" LineType="LineType.Vertical">
+            <ChartCrosshairLine Color="#e2e8f0" Width="1" />
+        </ChartCrosshairSettings>
+
+    </SfChart>
+
+    @* SVG Gradient definition for area fill *@
+    <svg height="0" width="0" style="position:absolute;">
+        <defs>
+            <linearGradient id="revenueGradient"
+                            x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%"   stop-color="#4f46e5"
+                      stop-opacity="0.4" />
+                <stop offset="100%" stop-color="#4f46e5"
+                      stop-opacity="0.02" />
+            </linearGradient>
+        </defs>
+    </svg>
+}
+else
+{
+    <EmptyState Icon="bi-graph-up"
+                Title="No Sales Data"
+                Message="No monthly sales data available for _year." />
+}
+
+@code {
+    [Parameter]
+    public List<MonthlySalesSummary> Data { get; set; } = new();
+
+    [Parameter]
+    public int Year { get; set; } = DateTime.Now.Year;
+
+    private List<MonthlySalesSummary> _chartData = new();
+    private int _year;
+
+    protected override void OnParametersSet()
+    {
+        _year = Year;
+
+        // Ensure all 12 months are present (fill missing months with 0)
+        _chartData = Enumerable.Range(1, 12).Select(month =>
+        {
+            var existing = Data.FirstOrDefault(d => d.Month == month);
+            return existing ?? new MonthlySalesSummary
+            {
+                Month      = month,
+                MonthName  = new DateTime(_year, month, 1)
+                                 .ToString("MMM"),
+                Year       = _year,
+                TotalRevenue = 0,
+                TotalSales   = 0
+            };
+        }).ToList();
+    }
+}

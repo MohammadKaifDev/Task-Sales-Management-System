@@ -1,0 +1,89 @@
+﻿@* Layout/MainLayout.razor
+   Master layout for all authenticated pages.
+   Structure:
+     ┌─────────────────────────────────┐
+     │  Sidebar (fixed left)           │
+     │  ┌───────────────────────────┐  │
+     │  │  TopNavbar (fixed top)    │  │
+     │  ├───────────────────────────┤  │
+     │  │  @Body (scrollable)       │  │
+     │  └───────────────────────────┘  │
+     └─────────────────────────────────┘
+   AppState.SidebarCollapsed controls sidebar width.
+   OnChange event triggers re-render when state changes. *@
+
+@inherits LayoutComponentBase
+@inject AppState AppState
+@inject NavigationManager NavManager
+@implements IDisposable
+
+<div class="app-wrapper">
+
+    @* ── SIDEBAR ── *@
+    <Sidebar />
+
+    @* ── MAIN CONTENT AREA ── *@
+    <div class="main-content @(AppState.SidebarCollapsed ? "sidebar-collapsed" : "")">
+
+        @* ── TOP NAVBAR ── *@
+        <TopNavbar />
+
+        @* ── PAGE CONTENT ── *@
+        <main class="page-content">
+
+            @* Global alert shown across all pages *@
+            @if (AppState.ShowAlert && !string.IsNullOrEmpty(AppState.AlertMessage))
+            {
+                <div class="mb-3">
+                    <AlertMessage Message="@AppState.AlertMessage"
+                                  Type="@AppState.AlertType"
+                                  OnDismiss="AppState.ClearAlert" />
+                </div>
+            }
+
+            @* Global loading overlay *@
+            @if (AppState.IsLoading)
+            {
+                <LoadingSpinner FullScreen="true" />
+            }
+
+            @* Render the current page *@
+            @Body
+
+        </main>
+
+    </div>
+
+</div>
+
+@* Blazor reconnection UI *@
+<div id="components-reconnect-modal"
+     class="d-none position-fixed bottom-0 end-0 m-3
+            alert alert-warning shadow" style="z-index:9999;">
+    <i class="bi bi-wifi-off me-2"></i>
+    Reconnecting to server...
+</div>
+
+@* Blazor error UI *@
+<div id="blazor-error-ui"
+     class="alert alert-danger position-fixed bottom-0
+            start-0 end-0 m-0 rounded-0" style="z-index:9999;">
+    <i class="bi bi-exclamation-triangle me-2"></i>
+    An error has occurred. Please
+    <a href="" class="alert-link">reload</a> the page.
+    <button class="btn-close float-end dismiss" aria-label="Dismiss"></button>
+</div>
+
+@code {
+    protected override void OnInitialized()
+    {
+        // Subscribe to AppState changes to re-render layout
+        AppState.OnChange += StateHasChanged;
+    }
+
+    public void Dispose()
+    {
+        // Always unsubscribe to avoid memory leaks
+        AppState.OnChange -= StateHasChanged;
+    }
+}

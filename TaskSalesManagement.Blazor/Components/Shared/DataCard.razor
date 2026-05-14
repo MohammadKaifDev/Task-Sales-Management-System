@@ -1,0 +1,80 @@
+﻿@* Components/Shared/DataCard.razor
+   Reusable card wrapper for content sections.
+   Usage example (add to parent page):
+   
+   <DataCard Title="Task List" Icon="bi-list-check">
+       <Body>
+           Put your content here
+       </Body>
+   </DataCard>
+*@
+
+<div class="card h-100">
+
+    @* Card Header - only render if Title or HeaderActions provided *@
+    @if (!string.IsNullOrEmpty(Title) || HeaderActions != null)
+    {
+        <div class="card-header d-flex align-items-center
+                        justify-content-between py-3 px-4">
+
+            <div class="d-flex align-items-center gap-2">
+                @if (!string.IsNullOrEmpty(Icon))
+                {
+                    <i class="bi @Icon text-primary"></i>
+                }
+                <span class="fw-semibold" style="font-size:14px;">
+                    @Title
+                </span>
+                @if (!string.IsNullOrEmpty(Badge))
+                {
+                    <span class="badge bg-primary rounded-pill ms-1"
+                          style="font-size:11px;">
+                        @Badge
+                    </span>
+                }
+            </div>
+
+            @if (HeaderActions != null)
+            {
+                <div class="d-flex align-items-center gap-2">
+                    @HeaderActions
+                </div>
+            }
+        </div>
+    }
+
+    @* Card Body *@
+    <div class="card-body @BodyClass">
+        @if (IsLoading)
+        {
+            <LoadingSpinner Message="@LoadingMessage" />
+        }
+        else
+        {
+            @Body
+        }
+    </div>
+
+    @* Optional Footer *@
+    @if (Footer != null)
+    {
+        <div class="card-footer bg-transparent border-top px-4 py-2">
+            @Footer
+        </div>
+    }
+
+</div>
+
+@code {
+    [Parameter] public string Title { get; set; } = string.Empty;
+    [Parameter] public string Icon { get; set; } = string.Empty;
+    [Parameter] public string Badge { get; set; } = string.Empty;
+    [Parameter] public string BodyClass { get; set; } = "p-0";
+    [Parameter] public bool IsLoading { get; set; } = false;
+    [Parameter] public string LoadingMessage { get; set; } = "Loading...";
+
+    // RenderFragment named "Body" - used as <Body> child tag
+    [Parameter] public RenderFragment? Body { get; set; }
+    [Parameter] public RenderFragment? HeaderActions { get; set; }
+    [Parameter] public RenderFragment? Footer { get; set; }
+}

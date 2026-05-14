@@ -1,0 +1,644 @@
+﻿@page "/auth/register"
+@layout AuthLayout
+@inject IAuthService AuthService
+@inject NavigationManager Navigation
+@inject AppState AppStateService
+@using System.ComponentModel.DataAnnotations
+
+<PageTitle>Register — Task & Sales Management</PageTitle>
+
+<div class="auth-wrapper">
+    <div class="auth-card">
+
+        <div class="auth-logo">
+            <div class="logo-icon">
+                <i class="bi bi-person-plus"></i>
+            </div>
+        </div>
+
+        <h4 class="auth-title">Create Account</h4>
+        <p class="auth-subtitle">Register a new system account</p>
+
+        @if (!string.IsNullOrEmpty(_errorMessage))
+        {
+            <div class="alert alert-danger d-flex align-items-center
+                            gap-2 py-2 px-3 rounded-3 mb-3"
+                 style="font-size:13px;">
+                <i class="bi bi-exclamation-circle-fill"></i>
+                @_errorMessage
+            </div>
+        }
+
+        @if (!string.IsNullOrEmpty(_successMessage))
+        {
+            <div class="alert alert-success d-flex align-items-center
+                            gap-2 py-2 px-3 rounded-3 mb-3"
+                 style="font-size:13px;">
+                <i class="bi bi-check-circle-fill"></i>
+                @_successMessage
+            </div>
+        }
+
+        <EditForm Model="_form" OnValidSubmit="HandleRegisterAsync">
+            <DataAnnotationsValidator />
+
+            @* ── ROLE SELECTOR ── *@
+            <div class="form-group mb-4">
+                <label class="form-label fw-semibold"
+                       style="font-size:13px;">
+                    Account Type
+                    <span class="text-danger">*</span>
+                </label>
+                <div class="role-selector">
+
+                    @* USER CARD *@
+                    <div class="@GetUserCardClass()"
+                         @onclick="SelectUser">
+                        <div class="role-icon-wrap user-icon">
+                            <i class="bi bi-person-fill"></i>
+                        </div>
+                        <div class="role-info">
+                            <div class="role-name">User</div>
+                            <div class="role-desc">
+                                View tasks, sales and submit feedback
+                            </div>
+                        </div>
+                        <div class="role-check">
+                            @if (_form.Role == "User")
+                            {
+                                <i class="bi bi-check-circle-fill
+                                              text-primary"></i>
+                            }
+                            else
+                            {
+                                <i class="bi bi-circle text-muted"></i>
+                            }
+                        </div>
+                    </div>
+
+                    @* ADMIN CARD — only visible to existing Admins *@
+                    @if (AppStateService.IsAdmin)
+                    {
+                        <div class="@GetAdminCardClass()"
+                             @onclick="SelectAdmin">
+                            <div class="role-icon-wrap admin-icon">
+                                <i class="bi bi-shield-fill-check"></i>
+                            </div>
+                            <div class="role-info">
+                                <div class="role-name">
+                                    Admin
+                                    <span class="badge bg-warning
+                                                     text-dark ms-1"
+                                          style="font-size:9px;
+                                                     padding:2px 6px;">
+                                        Restricted
+                                    </span>
+                                </div>
+                                <div class="role-desc">
+                                    Full system access and management
+                                </div>
+                            </div>
+                            <div class="role-check">
+                                @if (_form.Role == "Admin")
+                                {
+                                    <i class="bi bi-check-circle-fill
+                                                      text-warning"></i>
+                                }
+                                else
+                                {
+                                    <i class="bi bi-circle text-muted"></i>
+                                }
+                            </div>
+                        </div>
+                    }
+
+                </div>
+            </div>
+
+            @* ── FULL NAME ── *@
+            <div class="form-group mb-3">
+                <label class="form-label fw-semibold"
+                       style="font-size:13px;">
+                    Full Name
+                    <span class="text-danger">*</span>
+                </label>
+                <div class="input-group">
+                    <span class="input-group-text bg-white border-end-0">
+                        <i class="bi bi-person text-muted"></i>
+                    </span>
+                    <InputText @bind-Value="_form.FullName"
+                               class="form-control border-start-0 ps-0"
+                               placeholder="Enter your full name" />
+                </div>
+                <ValidationMessage For="@(() => _form.FullName)"
+                                   class="text-danger"
+                                   style="font-size:12px;" />
+            </div>
+
+            @* ── EMAIL ── *@
+            <div class="form-group mb-3">
+                <label class="form-label fw-semibold"
+                       style="font-size:13px;">
+                    Email Address
+                    <span class="text-danger">*</span>
+                </label>
+                <div class="input-group">
+                    <span class="input-group-text bg-white border-end-0">
+                        <i class="bi bi-envelope text-muted"></i>
+                    </span>
+                    <InputText @bind-Value="_form.Email"
+                               class="form-control border-start-0 ps-0"
+                               placeholder="Enter your email" />
+                </div>
+                <ValidationMessage For="@(() => _form.Email)"
+                                   class="text-danger"
+                                   style="font-size:12px;" />
+            </div>
+
+            @* ── PASSWORD ── *@
+            <div class="form-group mb-3">
+                <label class="form-label fw-semibold"
+                       style="font-size:13px;">
+                    Password
+                    <span class="text-danger">*</span>
+                </label>
+                <div class="input-group">
+                    <span class="input-group-text bg-white border-end-0">
+                        <i class="bi bi-lock text-muted"></i>
+                    </span>
+                    <input type="@_passwordInputType"
+                           class="form-control border-start-0
+                                  border-end-0 ps-0"
+                           placeholder="Minimum 8 characters"
+                           @bind="_form.Password"
+                           @bind:event="oninput" />
+                    <button type="button"
+                            class="input-group-text bg-white
+                                   border-start-0"
+                            @onclick="TogglePassword">
+                        <i class="bi @_passwordEyeIcon text-muted"></i>
+                    </button>
+                </div>
+                <ValidationMessage For="@(() => _form.Password)"
+                                   class="text-danger"
+                                   style="font-size:12px;" />
+                @if (!string.IsNullOrEmpty(_form.Password))
+                {
+                    <div class="mt-1">
+                        <div class="progress" style="height:4px;">
+                            <div class="progress-bar @GetStrengthColor()"
+                                 style="width:@GetStrengthWidth();">
+                            </div>
+                        </div>
+                        <span class="text-muted"
+                              style="font-size:11px;">
+                            Strength: @GetStrengthLabel()
+                        </span>
+                    </div>
+                }
+            </div>
+
+            @* ── CONFIRM PASSWORD ── *@
+            <div class="form-group mb-3">
+                <label class="form-label fw-semibold"
+                       style="font-size:13px;">
+                    Confirm Password
+                    <span class="text-danger">*</span>
+                </label>
+                <div class="input-group">
+                    <span class="input-group-text bg-white border-end-0">
+                        <i class="bi bi-lock-fill text-muted"></i>
+                    </span>
+                    <input type="@_confirmInputType"
+                           class="form-control border-start-0
+                                  border-end-0 ps-0"
+                           placeholder="Re-enter your password"
+                           @bind="_form.ConfirmPassword"
+                           @bind:event="oninput" />
+                    <button type="button"
+                            class="input-group-text bg-white
+                                   border-start-0"
+                            @onclick="ToggleConfirmPassword">
+                        <i class="bi @_confirmEyeIcon text-muted"></i>
+                    </button>
+                </div>
+                <ValidationMessage For="@(() => _form.ConfirmPassword)"
+                                   class="text-danger"
+                                   style="font-size:12px;" />
+            </div>
+
+            @* ── EMPLOYEE ID (Admin only) ── *@
+            @if (AppStateService.IsAdmin)
+            {
+                <div class="form-group mb-4">
+                    <label class="form-label fw-semibold"
+                           style="font-size:13px;">
+                        Employee ID
+                        <span class="text-muted fw-normal">
+                            (optional)
+                        </span>
+                    </label>
+                    <div class="input-group">
+                        <span class="input-group-text bg-white
+                                         border-end-0">
+                            <i class="bi bi-person-badge text-muted">
+                            </i>
+                        </span>
+                        <input type="number"
+                               class="form-control border-start-0 ps-0"
+                               placeholder="Link to existing employee"
+                               @bind="_employeeIdInput"
+                               @bind:event="oninput" />
+                    </div>
+                    <div class="text-muted mt-1"
+                         style="font-size:11px;">
+                        Leave empty to create a standalone user account.
+                    </div>
+                </div>
+            }
+            else
+            {
+                <div class="mb-3"></div>
+            }
+
+            @* ── SUBMIT ── *@
+            <button type="submit"
+                    class="btn btn-primary w-100 py-2 fw-semibold"
+                    disabled="@_isLoading">
+                @if (_isLoading)
+                {
+                    <span class="spinner-border
+                                     spinner-border-sm me-2">
+                    </span>
+                    <span>Creating Account...</span>
+                }
+                else
+                {
+                    <i class="bi bi-person-check me-2"></i>
+                    <span>Create @_form.Role Account</span>
+                }
+            </button>
+
+        </EditForm>
+
+        <div class="auth-footer mt-4 text-center"
+             style="font-size:13px;">
+            Already have an account?
+            <a href="/auth/login"
+               class="text-primary fw-semibold text-decoration-none">
+                Sign In
+            </a>
+        </div>
+
+        @if (AppStateService.IsAuthenticated)
+        {
+            <div class="text-center mt-2">
+                <a href="/employees"
+                   class="text-muted text-decoration-none"
+                   style="font-size:12px;">
+                    <i class="bi bi-arrow-left me-1"></i>
+                    Back to Employee Management
+                </a>
+            </div>
+        }
+
+    </div>
+</div>
+
+<style>
+    .auth-wrapper {
+        min-height: 100vh;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: linear-gradient(135deg, #1e1b4b 0%, #312e81 50%, #4338ca 100%);
+        padding: 24px 16px;
+    }
+
+    .auth-card {
+        background: white;
+        border-radius: 20px;
+        padding: 40px 36px;
+        width: 100%;
+        max-width: 460px;
+        box-shadow: 0 25px 50px rgba(0,0,0,0.25);
+    }
+
+    .auth-logo {
+        display: flex;
+        justify-content: center;
+        margin-bottom: 20px;
+    }
+
+    .logo-icon {
+        width: 56px;
+        height: 56px;
+        background: linear-gradient(135deg, #4f46e5, #7c3aed);
+        border-radius: 16px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 24px;
+        color: white;
+        box-shadow: 0 8px 20px rgba(79,70,229,0.35);
+    }
+
+    .auth-title {
+        text-align: center;
+        font-weight: 700;
+        color: #1e293b;
+        margin-bottom: 4px;
+    }
+
+    .auth-subtitle {
+        text-align: center;
+        color: #64748b;
+        font-size: 13px;
+        margin-bottom: 24px;
+    }
+
+    .role-selector {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+    }
+
+    .role-card {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 12px 14px;
+        border: 2px solid #e2e8f0;
+        border-radius: 12px;
+        cursor: pointer;
+        transition: all 0.2s;
+        background: #fafafa;
+        user-select: none;
+    }
+
+        .role-card:hover {
+            border-color: #a5b4fc;
+            background: #f5f3ff;
+        }
+
+    .role-card-active {
+        border-color: #4f46e5;
+        background: #eef2ff;
+    }
+
+    .role-card-admin-active {
+        border-color: #f59e0b !important;
+        background: #fffbeb !important;
+    }
+
+    .role-icon-wrap {
+        width: 40px;
+        height: 40px;
+        border-radius: 10px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 18px;
+        flex-shrink: 0;
+    }
+
+    .user-icon {
+        background: rgba(79,70,229,0.1);
+        color: #4f46e5;
+    }
+
+    .admin-icon {
+        background: rgba(245,158,11,0.1);
+        color: #f59e0b;
+    }
+
+    .role-info {
+        flex: 1;
+        min-width: 0;
+    }
+
+    .role-name {
+        font-size: 13px;
+        font-weight: 600;
+        color: #1e293b;
+        display: flex;
+        align-items: center;
+        gap: 4px;
+    }
+
+    .role-desc {
+        font-size: 11px;
+        color: #64748b;
+        margin-top: 2px;
+    }
+
+    .role-check {
+        font-size: 18px;
+        flex-shrink: 0;
+    }
+
+    .input-group-text {
+        border-color: #e2e8f0;
+    }
+
+    .form-control, .form-select {
+        border-color: #e2e8f0;
+        font-size: 13px;
+        padding: 10px 12px;
+    }
+
+        .form-control:focus, .form-select:focus {
+            border-color: #4f46e5;
+            box-shadow: 0 0 0 3px rgba(79,70,229,0.1);
+        }
+
+    .btn-primary {
+        background: linear-gradient(135deg, #4f46e5, #7c3aed);
+        border: none;
+        border-radius: 10px;
+        padding: 12px;
+        font-size: 14px;
+        transition: all 0.2s;
+    }
+
+        .btn-primary:hover:not(:disabled) {
+            transform: translateY(-1px);
+            box-shadow: 0 8px 20px rgba(79,70,229,0.35);
+        }
+</style>
+
+@code {
+    // ── STATE ─────────────────────────────────────
+    private RegisterFormModel _form = new();
+    private string _employeeIdInput = string.Empty;
+    private string _errorMessage = string.Empty;
+    private string _successMessage = string.Empty;
+    private bool _isLoading = false;
+    private bool _showPassword = false;
+    private bool _showConfirmPassword = false;
+
+    // ── PRE-COMPUTED PROPERTIES ───────────────────
+    // Avoids inline ternary with quotes inside Razor attributes
+    private string _passwordInputType
+        => _showPassword ? "text" : "password";
+
+    private string _confirmInputType
+        => _showConfirmPassword ? "text" : "password";
+
+    private string _passwordEyeIcon
+        => _showPassword ? "bi-eye-slash" : "bi-eye";
+
+    private string _confirmEyeIcon
+        => _showConfirmPassword ? "bi-eye-slash" : "bi-eye";
+
+    // ── ROLE CARD CSS HELPERS ─────────────────────
+    private string GetUserCardClass()
+        => _form.Role == "User"
+            ? "role-card role-card-active"
+            : "role-card";
+
+    private string GetAdminCardClass()
+        => _form.Role == "Admin"
+            ? "role-card role-card-admin-active"
+            : "role-card";
+
+    // ── FORM MODEL ────────────────────────────────
+    private class RegisterFormModel
+    {
+        [Required(ErrorMessage = "Full name is required")]
+        [MaxLength(150)]
+        public string FullName { get; set; } = string.Empty;
+
+        [Required(ErrorMessage = "Email is required")]
+        [EmailAddress(ErrorMessage = "Invalid email format")]
+        public string Email { get; set; } = string.Empty;
+
+        [Required(ErrorMessage = "Password is required")]
+        [MinLength(8, ErrorMessage = "Minimum 8 characters")]
+        public string Password { get; set; } = string.Empty;
+
+        [Required(ErrorMessage = "Please confirm your password")]
+        [Compare("Password", ErrorMessage = "Passwords do not match")]
+        public string ConfirmPassword { get; set; } = string.Empty;
+
+        public string Role { get; set; } = "User";
+    }
+
+    // ── ROLE SELECTION ────────────────────────────
+    private void SelectUser() => _form.Role = "User";
+
+    private void SelectAdmin()
+    {
+        if (!AppStateService.IsAdmin) return;
+        _form.Role = "Admin";
+    }
+
+    // ── SUBMIT ────────────────────────────────────
+    private async Task HandleRegisterAsync()
+    {
+        _errorMessage = string.Empty;
+        _successMessage = string.Empty;
+        _isLoading = true;
+
+        try
+        {
+            int? employeeId = null;
+            if (!string.IsNullOrWhiteSpace(_employeeIdInput) &&
+                int.TryParse(_employeeIdInput, out int parsedId))
+            {
+                employeeId = parsedId;
+            }
+
+            var request = new Models.Auth.RegisterRequest
+            {
+                FullName = _form.FullName,
+                Email = _form.Email,
+                Password = _form.Password,
+                ConfirmPassword = _form.ConfirmPassword,
+                Role = _form.Role,
+                EmployeeId = employeeId
+            };
+
+            var result = await AuthService.RegisterAsync(request);
+
+            if (result.Success && result.Data != null)
+            {
+                _successMessage = $"{_form.Role} account created successfully!";
+                StateHasChanged();
+                await Task.Delay(1500);
+
+                if (AppStateService.IsAuthenticated)
+                {
+                    _form = new RegisterFormModel();
+                    _employeeIdInput = string.Empty;
+                    _successMessage = $"{request.Role} account created!";
+                }
+                else
+                {
+                    Navigation.NavigateTo("/auth/login");
+                }
+            }
+            else
+            {
+                _errorMessage = result.Message ?? "Registration failed.";
+            }
+        }
+        catch (Exception)
+        {
+            _errorMessage = "An unexpected error occurred.";
+        }
+        finally
+        {
+            _isLoading = false;
+        }
+    }
+
+    // ── PASSWORD TOGGLE ───────────────────────────
+    private void TogglePassword()
+        => _showPassword = !_showPassword;
+
+    private void ToggleConfirmPassword()
+        => _showConfirmPassword = !_showConfirmPassword;
+
+    // ── PASSWORD STRENGTH ─────────────────────────
+    private int GetPasswordStrength()
+    {
+        var p = _form.Password;
+        int score = 0;
+        if (p.Length >= 8) score++;
+        if (p.Length >= 12) score++;
+        if (p.Any(char.IsUpper)) score++;
+        if (p.Any(char.IsDigit)) score++;
+        if (p.Any(c => "!@#$%^&*".Contains(c))) score++;
+        return score;
+    }
+
+    private string GetStrengthWidth()
+    {
+        int s = GetPasswordStrength();
+        if (s <= 1) return "20%";
+        if (s == 2) return "40%";
+        if (s == 3) return "60%";
+        if (s == 4) return "80%";
+        return "100%";
+    }
+
+    private string GetStrengthColor()
+    {
+        int s = GetPasswordStrength();
+        if (s <= 1) return "bg-danger";
+        if (s == 2) return "bg-warning";
+        if (s == 3) return "bg-info";
+        return "bg-success";
+    }
+
+    private string GetStrengthLabel()
+    {
+        int s = GetPasswordStrength();
+        if (s <= 1) return "Weak";
+        if (s == 2) return "Fair";
+        if (s == 3) return "Good";
+        if (s == 4) return "Strong";
+        return "Very Strong";
+    }
+}
